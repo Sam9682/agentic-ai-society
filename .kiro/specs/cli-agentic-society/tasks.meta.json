@@ -81,6 +81,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405829580
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798408760556
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409650501
       }
     ],
     "3.3 Implement the restricted condition AST": [
@@ -88,6 +98,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405829717
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798408762056
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409650819
       }
     ],
     "3.4 Implement architecture validation": [
@@ -133,6 +153,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405830415
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798408763971
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409651188
       }
     ],
     "5.3 Implement log and event redaction": [
@@ -140,6 +170,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405830540
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798408765642
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409651454
       }
     ],
     "5.4 Implement JSONL, CSV, manifest.json and lineage.json export, plus optional AAP export": [
@@ -154,6 +194,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405830829
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798408767701
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409652164
       }
     ],
     "7.1 Define the RuntimeAdapter protocol and Capabilities": [
@@ -161,6 +211,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405831067
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409854468
       }
     ],
     "7.2 Implement the MockRuntime": [
@@ -175,6 +230,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405831354
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409856536
       }
     ],
     "8. Checkpoint - Core foundation": [
@@ -434,6 +494,13 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798407243448
+      }
+    ],
+    "6. Budget controller": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798409652344
       }
     ]
   }

@@ -30,10 +30,10 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 3.1 Implement Pydantic domain models and JSON Schemas
     - Models: Architecture, Limits, nodes/edges, SkillSpec, AgentRequest, AgentHandle, AgentResult, AgentMessage, Usage, CASEvent, PheromoneTrail, RunPlan; export schemas to `schemas/` with `schema_version: 1`
     - _Requirements: 3.1, 5.4, 5.6, 5.9, 6.1, 8.1, 11.1, 11.2_
-  - [~] 3.2 Implement the loader and canonical SHA256 hash
+  - [x] 3.2 Implement the loader and canonical SHA256 hash
     - Load YAML/JSON, canonical JSON serialization, lineage fields (parents, mutation, seed, generation, skill and policy versions)
     - _Requirements: 3.1, 3.2, 3.10_
-  - [~] 3.3 Implement the restricted condition AST
+  - [x] 3.3 Implement the restricted condition AST
     - Parser and evaluator for allowed operators and typed fields only; no `eval`, `exec` or shell; allowlisted function registry for deterministic, memory and router nodes
     - _Requirements: 3.3, 3.4, 3.5_
   - [~] 3.4 Implement architecture validation
@@ -65,10 +65,10 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 5.1 Implement SQLite store, migrations and the single logical writer
     - Numbered SQL migrations for all tables, `intent_journal`, `schema_migrations`, unique key on (experiment, architecture_hash, task_id, seed, replicate), indexes, append-only JSONL events, separate secure directory for hidden tests
     - _Requirements: 11.8, 11.9, 11.10_
-  - [~] 5.2 Implement the TelemetryCollector
+  - [x] 5.2 Implement the TelemetryCollector
     - Normalize events, assign source and `usage_provenance`, null-with-reason usage, deduplicate on stable identifiers, never fabricate events, minimum event type set
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
-  - [~] 5.3 Implement log and event redaction
+  - [x] 5.3 Implement log and event redaction
     - Key-name and pattern rules plus injected secret values; store redacted raw errors; never store private chain-of-thought
     - _Requirements: 10.4, 11.7_
   - [~] 5.4 Implement JSONL, CSV, manifest.json and lineage.json export, plus optional AAP export
@@ -87,8 +87,8 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 19: Redaction removes secrets**
     - **Validates: Requirements 10.4, 11.7**
 
-- [ ] 6. Budget controller
-  - [~] 6.1 Implement the BudgetController and ledger
+- [x] 6. Budget controller
+  - [x] 6.1 Implement the BudgetController and ledger
     - Atomic reservation in a `BEGIN IMMEDIATE` transaction, idempotent reconcile on request_id, separate dimensions without nested summing, task and search scopes, refusal on exhaustion, concurrency limit
     - Strict mode refuses unverifiable limits; observational mode labels results
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.6, 9.7, 9.8, 9.9_
@@ -103,13 +103,13 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Validates: Requirements 9.8, 9.9**
 
 - [ ] 7. Runtime protocol, mock runtime and lifecycle
-  - [~] 7.1 Define the RuntimeAdapter protocol and Capabilities
+  - [-] 7.1 Define the RuntimeAdapter protocol and Capabilities
     - Operations preflight, prepare_skill, launch, send, wait, cancel, reconcile, events; verified capability flags; model and parameter recording with non-determinism note
     - _Requirements: 5.1, 5.2, 5.9, 5.11_
   - [~] 7.2 Implement the MockRuntime
     - Deterministic scripted agents with fictitious usage clearly labeled, configurable failures, timeouts, crashes and missing usage; selected only explicitly
     - _Requirements: 5.2, 5.3, 5.10_
-  - [~] 7.3 Implement state machines, intent journal and session mapping
+  - [-] 7.3 Implement state machines, intent journal and session mapping
     - Atomic agent and experiment transitions with events; journal intent before launch; `cas_agent_id -> external_session_id` in `integration_sessions`; cleanup in `finally`
     - _Requirements: 1.11, 5.4, 5.5, 5.7, 5.8, 5.10_
   - [ ]* 7.4 Write property test for legal lifecycle transitions
