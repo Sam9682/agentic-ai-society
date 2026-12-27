@@ -57,6 +57,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405829313
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798411660733
       }
     ],
     "3.1 Implement Pydantic domain models and JSON Schemas": [
@@ -115,6 +120,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405829866
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798411661685
       }
     ],
     "4.1 Write the eight `SKILL.md` files and the SkillRegistry": [
@@ -122,6 +132,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405830005
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798411663693
       }
     ],
     "4.2 Implement skill compilation to the CAO format": [
@@ -187,6 +202,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405830694
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798411665724
       }
     ],
     "6.1 Implement the BudgetController and ledger": [
@@ -216,6 +236,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798409854468
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798411581032
       }
     ],
     "7.2 Implement the MockRuntime": [
@@ -223,6 +248,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405831216
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798411667585
       }
     ],
     "7.3 Implement state machines, intent journal and session mapping": [
@@ -235,6 +265,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798409856536
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798411580561
       }
     ],
     "8. Checkpoint - Core foundation": [

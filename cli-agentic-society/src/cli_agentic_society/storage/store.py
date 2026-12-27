@@ -111,27 +111,31 @@ class Store:
         ``(request_id, event_type)``; a duplicate writes nothing to the JSONL.
         """
         _validate_event(event)
+        return self.writer.run(lambda conn: self.append_event_tx(conn, event))
+
+    def append_event_tx(self, conn: sqlite3.Connection, event: dict[str, Any]) -> bool:
+        """Like :meth:`append_event` but inside the caller's writer transaction.
+
+        Only call from a function running on :attr:`writer` (it must not re-enter the writer).
+        """
+        _validate_event(event)
         path = self.events_path(str(event["experiment_id"]))
-
-        def work(conn: sqlite3.Connection) -> bool:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            offset = path.stat().st_size if path.exists() else 0
-            row = conn.execute(
-                "SELECT COALESCE(MAX(seq), 0) + 1 FROM events WHERE experiment_id = ?",
-                (event["experiment_id"],),
-            ).fetchone()
-            cur = conn.execute(_INSERT_EVENT, _index_params(event, str(path), offset, int(row[0])))
-            if cur.rowcount == 0:
-                return False
-            line = (_dumps(event) + "\n").encode("utf-8")
-            # If this fails the transaction rolls back, so the index never gets ahead of the file.
-            with open(path, "ab") as fh:
-                fh.write(line)
-                fh.flush()
-                os.fsync(fh.fileno())
-            return True
-
-        return self.writer.run(work)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        offset = path.stat().st_size if path.exists() else 0
+        row = conn.execute(
+            "SELECT COALESCE(MAX(seq), 0) + 1 FROM events WHERE experiment_id = ?",
+            (event["experiment_id"],),
+        ).fetchone()
+        cur = conn.execute(_INSERT_EVENT, _index_params(event, str(path), offset, int(row[0])))
+        if cur.rowcount == 0:
+            return False
+        line = (_dumps(event) + "\n").encode("utf-8")
+        # If this fails the transaction rolls back, so the index never gets ahead of the file.
+        with open(path, "ab") as fh:
+            fh.write(line)
+            fh.flush()
+            os.fsync(fh.fileno())
+        return True
 
     async def append_event_async(self, event: dict[str, Any]) -> bool:
         _validate_event(event)

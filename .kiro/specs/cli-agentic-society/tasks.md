@@ -22,7 +22,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - Cover launch/cancel, result retrieval, skills, communication, model parameters, telemetry, AAP governance, persistence and dependencies; document deviations; no secrets
     - If access is impossible, record G0 as BLOCKED with the reason and continue with mock-only work
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8_
-  - [~] 2.2 Implement backend selection and capability gating
+  - [-] 2.2 Implement backend selection and capability gating
     - Implement `select_backend(config, audit)`: AAP launch path if verified, otherwise CAO with verified AAP services only; no implicit mock fallback; refuse in strict mode when required capabilities are not verified
     - _Requirements: 1.9, 1.10, 5.2, 5.3, 9.6_
 
@@ -36,7 +36,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 3.3 Implement the restricted condition AST
     - Parser and evaluator for allowed operators and typed fields only; no `eval`, `exec` or shell; allowlisted function registry for deterministic, memory and router nodes
     - _Requirements: 3.3, 3.4, 3.5_
-  - [~] 3.4 Implement architecture validation
+  - [-] 3.4 Implement architecture validation
     - Unique ids, edge endpoints, reachability, known role/skill/version, positive budgets, bounded cycles with iteration counter, depth limit, message types, tool-policy compatibility, limits not above experiment limits, model/skill/tool reference resolution
     - _Requirements: 3.6, 3.7, 3.8, 3.9_
   - [ ]* 3.5 Write property test for architecture round trip
@@ -53,7 +53,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Validates: Requirements 3.4, 3.5**
 
 - [ ] 4. Skill catalogue
-  - [~] 4.1 Write the eight `SKILL.md` files and the SkillRegistry
+  - [-] 4.1 Write the eight `SKILL.md` files and the SkillRegistry
     - planner, solver, critic, verifier, aggregator, explorer, pheromone, meta-designer; compute content hash and store version, roles, I/O schemas, permissions, source commit
     - _Requirements: 4.1, 4.2_
   - [~] 4.2 Implement skill compilation to the CAO format
@@ -71,7 +71,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 5.3 Implement log and event redaction
     - Key-name and pattern rules plus injected secret values; store redacted raw errors; never store private chain-of-thought
     - _Requirements: 10.4, 11.7_
-  - [~] 5.4 Implement JSONL, CSV, manifest.json and lineage.json export, plus optional AAP export
+  - [-] 5.4 Implement JSONL, CSV, manifest.json and lineage.json export, plus optional AAP export
     - AAP export only when the audit marks it verified, with the same deduplication keys
     - _Requirements: 11.11, 11.12_
   - [ ]* 5.5 Write property test for event normalization and usage honesty
@@ -103,13 +103,13 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Validates: Requirements 9.8, 9.9**
 
 - [ ] 7. Runtime protocol, mock runtime and lifecycle
-  - [-] 7.1 Define the RuntimeAdapter protocol and Capabilities
+  - [x] 7.1 Define the RuntimeAdapter protocol and Capabilities
     - Operations preflight, prepare_skill, launch, send, wait, cancel, reconcile, events; verified capability flags; model and parameter recording with non-determinism note
     - _Requirements: 5.1, 5.2, 5.9, 5.11_
-  - [~] 7.2 Implement the MockRuntime
+  - [-] 7.2 Implement the MockRuntime
     - Deterministic scripted agents with fictitious usage clearly labeled, configurable failures, timeouts, crashes and missing usage; selected only explicitly
     - _Requirements: 5.2, 5.3, 5.10_
-  - [-] 7.3 Implement state machines, intent journal and session mapping
+  - [x] 7.3 Implement state machines, intent journal and session mapping
     - Atomic agent and experiment transitions with events; journal intent before launch; `cas_agent_id -> external_session_id` in `integration_sessions`; cleanup in `finally`
     - _Requirements: 1.11, 5.4, 5.5, 5.7, 5.8, 5.10_
   - [ ]* 7.4 Write property test for legal lifecycle transitions
@@ -138,7 +138,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [ ]* 9.4 Write property test for off-topology and oversize messages
     - **Property 8: Off-topology messages are rejected unaltered**
     - **Validates: Requirements 6.2, 6.3, 10.8**
-  - [ ]* 9.5 Write property test for parallelism and structural bounds
+  - [ ] 9.5 Write property test for parallelism and structural bounds
     - **Property 9: Parallelism and structural bounds**
     - **Validates: Requirements 7.1, 7.4**
   - [ ]* 9.6 Write property test for decisions traced before application
