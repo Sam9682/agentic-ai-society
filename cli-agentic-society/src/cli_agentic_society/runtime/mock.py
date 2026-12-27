@@ -164,7 +164,8 @@ class MockRuntime:
         existing = self._by_key.get(request.idempotency_key)
         if existing is not None:
             return AgentHandle(external_session_id=existing, cas_agent_id=request.agent_id)
-        session_id = "mock-" + _digest(request.run_id, request.agent_id, request.idempotency_key)[:16]
+        digest = _digest(request.run_id, request.agent_id, request.idempotency_key)
+        session_id = "mock-" + digest[:16]
         s = _Session(request, session_id)
         self._sessions[session_id] = s
         self._by_key[request.idempotency_key] = session_id

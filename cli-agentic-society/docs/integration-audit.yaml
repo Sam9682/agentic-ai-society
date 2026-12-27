@@ -1,0 +1,74 @@
+# Machine-readable mirror of docs/integration-audit.md section 5 (task 2.2).
+# Statuses are static-inspection results; runtime confirmation is opt-in.
+schema_version: 1
+g0: partial
+cao_sha: ba4c4fcb7d101691ad3f9fc92117cddd5e8cf240
+aap_sha: 7bfa43dd98f49252bad23873c1e664b1cb4008da
+entries:
+  - key: cao.launch
+    backend: cao
+    status: verified
+    evidence: src/cli_agent_orchestrator/api/main.py POST /sessions
+    validation_command: curl -X POST "$CAO_URL/sessions?agent_profile=<p>&provider=<prov>"
+    strategy: Launch through CAO with an idempotency_key
+    grants: [idempotent_launch]
+  - key: aap.launch
+    backend: aap
+    status: unavailable
+    evidence: No CAO reference in the AAP clone
+    validation_command: grep -rIn -i "cli-agent-orchestrator" <aap_path>
+    strategy: Do not call AAP for launch
+  - key: cao.cancel
+    backend: cao
+    status: verified
+    evidence: DELETE /sessions/{session_name}
+    validation_command: curl -X DELETE "$CAO_URL/sessions/<name>"
+    strategy: exit then DELETE, poll until gone
+    grants: [cancel]
+  - key: cao.result
+    backend: cao
+    status: partial
+    evidence: GET /terminals/{id}/output returns terminal text only
+    strategy: Parse a mandatory JSON envelope
+  - key: cao.skills
+    backend: cao
+    status: verified
+    evidence: /agents/profiles API, SKILL.md folders
+    strategy: Run-scoped skill directories
+  - key: cao.communication
+    backend: cao
+    status: verified
+    evidence: mcp_server/server.py handoff, assign, send_message
+    strategy: Forbid CAO messaging tools, use the CAS mailbox
+  - key: cao.model
+    backend: cao
+    status: partial
+    evidence: model parameter and model_honored
+    strategy: Read model_honored, refuse in strict mode if false
+  - key: cao.telemetry
+    backend: cao
+    status: partial
+    evidence: OTel optional, no REST token usage
+    strategy: Usage null with reason unless OTel provides it
+  - key: aap.telemetry
+    backend: aap
+    status: partial
+    evidence: src/routes/telemetry_routes.py POST /telemetry/events
+    strategy: Optional export once the schema is confirmed at runtime
+    service: true
+  - key: aap.governance
+    backend: aap
+    status: partial
+    evidence: src/zaf/policy_engine.py; does not cover CAO sessions
+    strategy: Not an enforcement point for CAO sessions
+    service: true
+  - key: cao.token_budget
+    backend: cao
+    status: unavailable
+    evidence: Only CAO_MAX_TERMINALS exists
+    strategy: Strict mode refuses; observational mode is explicit
+  - key: aap.token_budget
+    backend: aap
+    status: unavailable
+    evidence: No token quota found
+    strategy: Same as CAO

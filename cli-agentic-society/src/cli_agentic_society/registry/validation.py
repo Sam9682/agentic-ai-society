@@ -5,6 +5,7 @@
 
 Skill references in `Node.skills` are `name` or `name@version`.
 """
+
 from __future__ import annotations
 
 from collections import Counter
@@ -147,7 +148,9 @@ def _has_cycle(nodes: set[str], adj: Mapping[str, list[str]]) -> bool:
     return False
 
 
-def _longest_path_nodes(entry: Iterable[str], adj: Mapping[str, list[str]], back: set[tuple[str, str]]) -> int:
+def _longest_path_nodes(
+    entry: Iterable[str], adj: Mapping[str, list[str]], back: set[tuple[str, str]]
+) -> int:
     """Longest path (in nodes) from the entrypoints, ignoring cycle-closing edges."""
     memo: dict[str, int] = {}
     entries = list(entry)
@@ -165,17 +168,27 @@ def _longest_path_nodes(entry: Iterable[str], adj: Mapping[str, list[str]], back
     return max((memo.get(r, 0) for r in entries), default=0)
 
 
-def _check_limits(limits: Limits, ceiling: Limits, errors: list[ArchitectureValidationError]) -> None:
+def _check_limits(
+    limits: Limits, ceiling: Limits, errors: list[ArchitectureValidationError]
+) -> None:
     for name in Limits.model_fields:
         if name == "schema_version":
             continue
         value, cap = getattr(limits, name), getattr(ceiling, name)
         floor = 0 if name == "max_revision_rounds" else 1
         if value < floor:
-            errors.append(ArchitectureValidationError("non_positive_budget", f"{name}={value} must be >= {floor}", f"limits.{name}"))
+            errors.append(
+                ArchitectureValidationError(
+                    "non_positive_budget", f"{name}={value} must be >= {floor}", f"limits.{name}"
+                )
+            )
         if value > cap:
             errors.append(
-                ArchitectureValidationError("limit_exceeds_experiment", f"{name}={value} exceeds experiment limit {cap}", f"limits.{name}")
+                ArchitectureValidationError(
+                    "limit_exceeds_experiment",
+                    f"{name}={value} exceeds experiment limit {cap}",
+                    f"limits.{name}",
+                )
             )
 
 
@@ -201,11 +214,19 @@ def validate(
     # --- budgets and limits
     _check_limits(arch.limits, experiment_limits, errors)
     if len(arch.nodes) > arch.limits.max_nodes:
-        err("too_many_nodes", f"{len(arch.nodes)} nodes exceed max_nodes={arch.limits.max_nodes}", "limits.max_nodes")
+        err(
+            "too_many_nodes",
+            f"{len(arch.nodes)} nodes exceed max_nodes={arch.limits.max_nodes}",
+            "limits.max_nodes",
+        )
 
     # --- model reference
     if arch.model_ref not in catalog.models:
-        err("unknown_model", f"model_ref {arch.model_ref!r} is not in the model catalog", "model_ref")
+        err(
+            "unknown_model",
+            f"model_ref {arch.model_ref!r} is not in the model catalog",
+            "model_ref",
+        )
 
     # --- entrypoints and outputs
     for label, refs in (("entrypoints", arch.entrypoints), ("outputs", arch.outputs)):
@@ -223,15 +244,30 @@ def validate(
                 err("missing_role", "agent node requires a role", p)
             elif catalog.roles and node.role not in catalog.roles:
                 err("unknown_role", f"unknown role {node.role!r}", p)
-            if node.max_output_tokens is not None and node.max_output_tokens > arch.limits.total_tokens:
+            if (
+                node.max_output_tokens is not None
+                and node.max_output_tokens > arch.limits.total_tokens
+            ):
                 err("budget_exceeds_total", "max_output_tokens exceeds limits.total_tokens", p)
         else:
             if node.skills or node.tools or node.role:
-                err("agent_fields_on_internal_node", f"{node.kind.value} node cannot carry role, skills or tools", p)
+                err(
+                    "agent_fields_on_internal_node",
+                    f"{node.kind.value} node cannot carry role, skills or tools",
+                    p,
+                )
             if not node.function:
-                err("missing_function", f"{node.kind.value} node requires an allowlisted function", p)
+                err(
+                    "missing_function",
+                    f"{node.kind.value} node requires an allowlisted function",
+                    p,
+                )
             elif node.function not in allowed_functions(node.kind):
-                err("unknown_function", f"function {node.function!r} is not allowlisted for {node.kind.value}", p)
+                err(
+                    "unknown_function",
+                    f"function {node.function!r} is not allowlisted for {node.kind.value}",
+                    p,
+                )
         for ref in node.skills:
             name, version = _split_skill_ref(ref)
             specs = list(catalog.skills.get(name, ()))
@@ -244,12 +280,18 @@ def validate(
                     err("unknown_skill_version", f"skill {name!r} has no version {version!r}", p)
                     continue
             if node.role and not any(not s.roles or node.role in s.roles for s in specs):
-                err("skill_role_mismatch", f"skill {name!r} is not compatible with role {node.role!r}", p)
+                err(
+                    "skill_role_mismatch",
+                    f"skill {name!r} is not compatible with role {node.role!r}",
+                    p,
+                )
         for tool in node.tools:
             if tool not in catalog.tools:
                 err("unknown_tool", f"tool {tool!r} is not in the tool catalog", p)
             elif catalog.allowed_tools is not None and tool not in catalog.allowed_tools:
-                err("tool_policy_violation", f"tool {tool!r} is not permitted by the tool policy", p)
+                err(
+                    "tool_policy_violation", f"tool {tool!r} is not permitted by the tool policy", p
+                )
 
     # --- edges
     adj: dict[str, list[str]] = {n: [] for n in known}
@@ -275,7 +317,11 @@ def validate(
     from_entries = _reachable(entries, adj)
     for ref in arch.outputs:
         if ref in known and ref not in from_entries:
-            err("unreachable_output", f"output {ref!r} is not reachable from any entrypoint", "outputs")
+            err(
+                "unreachable_output",
+                f"output {ref!r} is not reachable from any entrypoint",
+                "outputs",
+            )
     rev: dict[str, list[str]] = {n: [] for n in known}
     for src, dsts in adj.items():
         for dst in dsts:
@@ -283,7 +329,11 @@ def validate(
     reaches_output = _reachable([o for o in arch.outputs if o in known], rev)
     for ref in entries:
         if ref not in reaches_output:
-            err("unreachable_entrypoint", f"entrypoint {ref!r} cannot reach any output", "entrypoints")
+            err(
+                "unreachable_entrypoint",
+                f"entrypoint {ref!r} cannot reach any output",
+                "entrypoints",
+            )
 
     # --- bounded cycles: every cycle must contain an edge with max_iterations
     uncapped_adj: dict[str, list[str]] = {n: [] for n in known}
@@ -297,7 +347,11 @@ def validate(
         if not in_cycle:
             continue
         if _has_cycle(members, uncapped_adj):
-            err("unbounded_cycle", f"cycle through {sorted(members)} has no edge with max_iterations", "edges")
+            err(
+                "unbounded_cycle",
+                f"cycle through {sorted(members)} has no edge with max_iterations",
+                "edges",
+            )
         # Edges inside a cycle component are ignored for depth so the walk terminates.
         back.update((a, b) for a in members for b in adj[a] if b in members)
 
