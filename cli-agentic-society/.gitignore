@@ -1,0 +1,39 @@
+# Run artifacts
+runs/
+
+# Upstream clones (never vendored)
+upstream/
+vendor/cao/
+vendor/aap/
+cli-agent-orchestrator/
+agentic-ai-plateform/
+
+# Caches and build output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Environments and secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Hidden tests and local stores (not shareable)
+hidden_tests/
+benchmarks/**/hidden/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+config/local.yaml

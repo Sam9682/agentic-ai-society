@@ -1,0 +1,440 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create the `cli-agentic-society` project skeleton": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405827564
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405858525
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798406867659
+      }
+    ],
+    "1.2 Add configuration loading and shared enums": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405827928
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798406874932
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798407243322
+      }
+    ],
+    "2.1 Perform the audit of CAO and AAP and write `docs/integration-audit.md`": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405829160
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798406877109
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798407243106
+      }
+    ],
+    "2.2 Implement backend selection and capability gating": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405829313
+      }
+    ],
+    "3.1 Implement Pydantic domain models and JSON Schemas": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405829458
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798407267808
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798408405571
+      }
+    ],
+    "3.2 Implement the loader and canonical SHA256 hash": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405829580
+      }
+    ],
+    "3.3 Implement the restricted condition AST": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405829717
+      }
+    ],
+    "3.4 Implement architecture validation": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405829866
+      }
+    ],
+    "4.1 Write the eight `SKILL.md` files and the SkillRegistry": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405830005
+      }
+    ],
+    "4.2 Implement skill compilation to the CAO format": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405830142
+      }
+    ],
+    "5.1 Implement SQLite store, migrations and the single logical writer": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405830274
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798407270317
+      },
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798408405835
+      }
+    ],
+    "5.2 Implement the TelemetryCollector": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405830415
+      }
+    ],
+    "5.3 Implement log and event redaction": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405830540
+      }
+    ],
+    "5.4 Implement JSONL, CSV, manifest.json and lineage.json export, plus optional AAP export": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405830694
+      }
+    ],
+    "6.1 Implement the BudgetController and ledger": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405830829
+      }
+    ],
+    "7.1 Define the RuntimeAdapter protocol and Capabilities": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405831067
+      }
+    ],
+    "7.2 Implement the MockRuntime": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405831216
+      }
+    ],
+    "7.3 Implement state machines, intent journal and session mapping": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405831354
+      }
+    ],
+    "8. Checkpoint - Core foundation": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405831482
+      }
+    ],
+    "9.1 Implement the controlled Mailbox": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405831613
+      }
+    ],
+    "9.2 Implement the CognitiveGraphRunner and scheduler": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405831776
+      }
+    ],
+    "9.3 Write A0 to A3 architecture manifests": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405831917
+      }
+    ],
+    "10.1 Implement A4 hierarchy": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405832091
+      }
+    ],
+    "10.2 Implement A5 stigmergy and pheromones": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405832254
+      }
+    ],
+    "10.3 Implement A6 blackboard and MemoryStore": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405832396
+      }
+    ],
+    "10.4 Implement A7 market": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405832543
+      }
+    ],
+    "10.5 Implement A8 recursive decomposition": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405832726
+      }
+    ],
+    "10.11 Write one behavior test per family A0 to A8": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405832949
+      }
+    ],
+    "11.1 Implement task generators with versioned seeds": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405833142
+      }
+    ],
+    "11.2 Implement splits and the FreezeGate": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405833297
+      }
+    ],
+    "11.3 Implement the independent Evaluator": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405833456
+      }
+    ],
+    "12.1 Implement the paired bootstrap and gain classification": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405833589
+      }
+    ],
+    "12.2 Implement KPI functions": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405833713
+      }
+    ],
+    "13.1 Implement mutation operators and deterministic repair": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405833860
+      }
+    ],
+    "13.2 Implement random and evolutionary search": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405834000
+      }
+    ],
+    "13.3 Implement ranking, Pareto archive and shortlist and final selection rules": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405834181
+      }
+    ],
+    "13.4 Implement the meta-designer JSON Patch validator": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405834364
+      }
+    ],
+    "14.1 Implement CaoRuntime for verified capabilities only": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405834573
+      }
+    ],
+    "14.2 Implement AapRuntime for verified capabilities only": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405834709
+      }
+    ],
+    "14.3 Add contract tests from redacted real fixtures": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405834844
+      }
+    ],
+    "14.4 Add opt-in integration tests (`CAS_REAL_TESTS=1`)": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405834960
+      }
+    ],
+    "15. Checkpoint - Engine, search and adapters": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405835082
+      }
+    ],
+    "16.1 Implement the `cas` CLI": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405835203
+      }
+    ],
+    "16.2 Implement `plan` and the immutable Run_Plan": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405835315
+      }
+    ],
+    "16.3 Implement `run` with `--confirm` and the ExperimentManager": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405835439
+      }
+    ],
+    "16.4 Implement `cancel`, `status` and `resume`": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405835560
+      }
+    ],
+    "16.6 Write CLI example tests for exit codes and refusal paths": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405835696
+      }
+    ],
+    "17.1 Implement the ReportBuilder": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405835916
+      }
+    ],
+    "17.2 Implement the static self-contained HTML dashboard": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405836080
+      }
+    ],
+    "18.1 Add the CI workflow": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405836214
+      }
+    ],
+    "18.2 Write README and docs": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405836340
+      }
+    ],
+    "18.3 Write end-to-end mock tests": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405836456
+      }
+    ],
+    "18.4 Write `docs/acceptance-report.md`": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405836585
+      }
+    ],
+    "19. Final checkpoint": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798405836741
+      }
+    ],
+    "1. Project scaffold": [
+      {
+        "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
+        "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
+        "timestamp": 1798407243448
+      }
+    ]
+  }
+}

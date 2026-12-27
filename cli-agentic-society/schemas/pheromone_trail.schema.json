@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "TrailStatus": {
+      "enum": [
+        "active",
+        "pruned"
+      ],
+      "title": "TrailStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "allocated_credits": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Allocated Credits",
+      "type": "integer"
+    },
+    "evidence_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "hypothesis_hash": {
+      "minLength": 1,
+      "title": "Hypothesis Hash",
+      "type": "string"
+    },
+    "last_epoch": {
+      "minimum": 0,
+      "title": "Last Epoch",
+      "type": "integer"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Id"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "#/$defs/TrailStatus",
+      "default": "active"
+    },
+    "strength": {
+      "minimum": 0,
+      "title": "Strength",
+      "type": "number"
+    },
+    "trail_id": {
+      "minLength": 1,
+      "title": "Trail Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "trail_id",
+    "hypothesis_hash",
+    "strength",
+    "last_epoch"
+  ],
+  "title": "PheromoneTrail",
+  "type": "object"
+}

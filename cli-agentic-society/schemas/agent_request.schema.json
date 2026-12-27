@@ -1,0 +1,148 @@
+{
+  "$defs": {
+    "ReservedBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "llm_calls": {
+          "minimum": 0,
+          "title": "Llm Calls",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "tokens": {
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "wall_ms": {
+          "minimum": 0,
+          "title": "Wall Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tokens",
+        "llm_calls",
+        "wall_ms"
+      ],
+      "title": "ReservedBudget",
+      "type": "object"
+    },
+    "ToolPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Tools",
+          "type": "array"
+        },
+        "network": {
+          "default": false,
+          "title": "Network",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "shell": {
+          "default": false,
+          "title": "Shell",
+          "type": "boolean"
+        }
+      },
+      "title": "ToolPolicy",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "string"
+    },
+    "attempt_id": {
+      "title": "Attempt Id",
+      "type": "string"
+    },
+    "budget": {
+      "$ref": "#/$defs/ReservedBudget"
+    },
+    "experiment_id": {
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "model_ref": {
+      "title": "Model Ref",
+      "type": "string"
+    },
+    "node_id": {
+      "title": "Node Id",
+      "type": "string"
+    },
+    "public_context": {
+      "additionalProperties": true,
+      "title": "Public Context",
+      "type": "object"
+    },
+    "public_task": {
+      "additionalProperties": true,
+      "title": "Public Task",
+      "type": "object"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "skill_hash": {
+      "title": "Skill Hash",
+      "type": "string"
+    },
+    "skill_name": {
+      "title": "Skill Name",
+      "type": "string"
+    },
+    "skill_version": {
+      "title": "Skill Version",
+      "type": "string"
+    },
+    "tool_policy": {
+      "$ref": "#/$defs/ToolPolicy"
+    }
+  },
+  "required": [
+    "experiment_id",
+    "run_id",
+    "node_id",
+    "agent_id",
+    "attempt_id",
+    "idempotency_key",
+    "skill_name",
+    "skill_version",
+    "skill_hash",
+    "model_ref",
+    "public_task",
+    "budget"
+  ],
+  "title": "AgentRequest",
+  "type": "object"
+}

@@ -1,0 +1,58 @@
+{
+  "additionalProperties": false,
+  "description": "Per-run ceilings. Candidate limits may not exceed experiment limits.",
+  "properties": {
+    "max_llm_calls": {
+      "exclusiveMinimum": 0,
+      "title": "Max Llm Calls",
+      "type": "integer"
+    },
+    "max_nodes": {
+      "exclusiveMinimum": 0,
+      "title": "Max Nodes",
+      "type": "integer"
+    },
+    "max_parallel_agents": {
+      "exclusiveMinimum": 0,
+      "title": "Max Parallel Agents",
+      "type": "integer"
+    },
+    "max_revision_rounds": {
+      "minimum": 0,
+      "title": "Max Revision Rounds",
+      "type": "integer"
+    },
+    "max_steps": {
+      "exclusiveMinimum": 0,
+      "title": "Max Steps",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "timeout_ms": {
+      "exclusiveMinimum": 0,
+      "title": "Timeout Ms",
+      "type": "integer"
+    },
+    "total_tokens": {
+      "exclusiveMinimum": 0,
+      "title": "Total Tokens",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "max_nodes",
+    "max_steps",
+    "max_revision_rounds",
+    "total_tokens",
+    "max_llm_calls",
+    "timeout_ms",
+    "max_parallel_agents"
+  ],
+  "title": "Limits",
+  "type": "object"
+}

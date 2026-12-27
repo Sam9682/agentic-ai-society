@@ -1,0 +1,22 @@
+# Copy to config/local.yaml (git-ignored). No secrets or URLs here:
+# credentials and endpoints come from the environment (see .env.example).
+schema_version: 1
+runtime: mock            # explicit: mock | real
+policy: policies/strict.yaml
+default_model: mock-small
+models:
+  mock-small:
+    backend: mock
+    name: mock-small
+    parameters:
+      temperature: 0.0
+store:
+  runs_dir: runs
+  db_path: runs/cas.sqlite
+  architectures_dir: architectures
+  skills_dir: skills
+  schemas_dir: schemas
+# Optional sibling paths to local upstream clones used by the integration audit:
+# upstream_paths:
+#   cao: ../cli-agent-orchestrator
+#   aap: ../agentic-ai-plateform

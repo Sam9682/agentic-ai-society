@@ -1,0 +1,65 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "artifact_dir": {
+      "title": "Artifact Dir",
+      "type": "string"
+    },
+    "manifest_hash": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Manifest Hash",
+      "type": "string"
+    },
+    "max_sessions": {
+      "minimum": 0,
+      "title": "Max Sessions",
+      "type": "integer"
+    },
+    "missing_capabilities": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing Capabilities",
+      "type": "array"
+    },
+    "plan_hash": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Plan Hash",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "tasks": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tasks",
+      "type": "array"
+    },
+    "token_ceiling": {
+      "minimum": 0,
+      "title": "Token Ceiling",
+      "type": "integer"
+    },
+    "versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Versions",
+      "type": "object"
+    }
+  },
+  "required": [
+    "plan_hash",
+    "manifest_hash",
+    "max_sessions",
+    "token_ceiling",
+    "artifact_dir"
+  ],
+  "title": "RunPlan",
+  "type": "object"
+}
