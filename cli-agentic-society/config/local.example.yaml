@@ -10,6 +10,12 @@ models:
     name: mock-small
     parameters:
       temperature: 0.0
+  baseline-model:
+    backend: mock
+    name: baseline-model
+  default:
+    backend: mock
+    name: default
 store:
   runs_dir: runs
   db_path: runs/cas.sqlite

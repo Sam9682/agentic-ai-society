@@ -145,7 +145,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 10: Decisions are traced before application**
     - **Validates: Requirements 7.2**
 
-- [ ] 10. Coordination policies A4 to A8
+- [x] 10. Coordination policies A4 to A8
   - [x] 10.1 Implement A4 hierarchy
     - Supervisor subtask plan, bounded specialist catalogue, manifest `a4_hierarchy.yaml`
     - _Requirements: 3.11, 7.3_
@@ -176,7 +176,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [ ]* 10.10 Write property test for pheromone allocation conservation
     - **Property 15: Pheromone allocation conserves credits and ignores hidden signals**
     - **Validates: Requirements 8.3, 8.4, 8.5**
-  - [-] 10.11 Write one behavior test per family A0 to A8
+  - [x] 10.11 Write one behavior test per family A0 to A8
     - Behavior tests on the mock runtime for each family, plus rejection of invalid graphs and unbounded cycles
     - _Requirements: 7.3, 17.4_
 
@@ -214,11 +214,11 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 34: Gain classification**
     - **Validates: Requirements 16.3, 16.4**
 
-- [ ] 13. Search engine
+- [x] 13. Search engine
   - [x] 13.1 Implement mutation operators and deterministic repair
     - Add/remove node and edge, change role, change policy, redistribute credits, change threshold or depth; repair by documented rules or reject
     - _Requirements: 13.1, 13.3, 13.4_
-  - [-] 13.2 Implement random and evolutionary search
+  - [x] 13.2 Implement random and evolutionary search
     - Shared global ceiling, seeded RNG, hash deduplication, rejection logging, proposal cap, lineage recording, search cost accounting
     - _Requirements: 13.2, 13.5, 13.6, 13.10, 13.11_
   - [x] 13.3 Implement ranking, Pareto archive and shortlist and final selection rules
@@ -260,11 +260,11 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - Two roles with versioned skills, result retrieval, session termination, connection error, timeout, cleanup and permissions; mark AC03 BLOCKED if upstream is inaccessible
     - _Requirements: 17.3, 17.7_
 
-- [~] 15. Checkpoint - Engine, search and adapters
+- [x] 15. Checkpoint - Engine, search and adapters
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. CLI and experiment manager
-  - [~] 16.1 Implement the `cas` CLI
+  - [-] 16.1 Implement the `cas` CLI
     - Subcommands doctor, skills list/sync, architectures validate/show, benchmark build, experiment plan/run/status/cancel/resume/report/export, search status; exit codes via `ExitCode`; no real mode on import, install or tests
     - _Requirements: 14.1, 14.5, 14.6_
   - [~] 16.2 Implement `plan` and the immutable Run_Plan
@@ -284,7 +284,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - _Requirements: 5.3, 9.6, 14.4, 14.6, 14.7_
 
 - [ ] 17. Reports
-  - [~] 17.1 Implement the ReportBuilder
+  - [-] 17.1 Implement the ReportBuilder
     - JSON and CSV outputs plus data model for all KPIs: performance with IC95, costs and missing share, agent activity, communication graph, Gantt, Pareto, latency, swarm evolution, search lineage and rejections, governance and AAP sync
     - _Requirements: 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 15.8_
   - [~] 17.2 Implement the static self-contained HTML dashboard

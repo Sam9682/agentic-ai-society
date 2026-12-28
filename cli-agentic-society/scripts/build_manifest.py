@@ -10,6 +10,7 @@ PER_CELL = 30
 
 if __name__ == "__main__":
     tasks = generate_dataset(SEED, PER_CELL)
-    out = Path(__file__).resolve().parent.parent / "benchmarks" / "manifests" / "cas-benchmark-v1.yaml"
+    root = Path(__file__).resolve().parent.parent
+    out = root / "benchmarks" / "manifests" / "cas-benchmark-v1.yaml"
     manifest = write_manifest(tasks, SEED, PER_CELL, out)
     print(len(tasks), manifest["manifest_hash"])

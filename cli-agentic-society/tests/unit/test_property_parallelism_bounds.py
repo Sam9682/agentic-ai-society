@@ -44,7 +44,9 @@ def _trees(draw: Any) -> tuple[list[int], int, int, int]:
     return (parents, draw(st.integers(1, 4)), draw(st.integers(1, 12)), draw(st.integers(1, 14)))
 
 
-def _arch(n: int, parents: list[int], parallel: int, max_nodes: int, max_steps: int) -> Architecture:
+def _arch(
+    n: int, parents: list[int], parallel: int, max_nodes: int, max_steps: int
+) -> Architecture:
     ids = [f"n{i}" for i in range(n)]
     return Architecture.model_validate({
         "id": "a", "version": "1", "family": "recursive", "model_ref": "m",
