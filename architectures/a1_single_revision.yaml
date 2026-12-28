@@ -3,7 +3,7 @@ id: a1_single_revision
 version: "0.1.0"
 family: single_revision
 description: Agent unique avec revision bornee guidee par un critique
-model_ref: baseline-model
+model_ref: auto
 entrypoints: [solve]
 outputs: [solve]
 limits:

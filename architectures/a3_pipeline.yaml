@@ -3,7 +3,7 @@ id: a3_pipeline
 version: "0.1.0"
 family: pipeline
 description: Planification, resolution et critique
-model_ref: baseline-model
+model_ref: auto
 entrypoints: [plan]
 outputs: [final]
 limits:

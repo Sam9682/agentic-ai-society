@@ -3,7 +3,7 @@ id: a0_single
 version: "0.1.0"
 family: single
 description: Agent unique sans revision (baseline A0)
-model_ref: baseline-model
+model_ref: auto
 entrypoints: [solve]
 outputs: [solve]
 limits:
