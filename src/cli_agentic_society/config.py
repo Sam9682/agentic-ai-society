@@ -58,6 +58,17 @@ class StorePaths(_Strict):
     retention_days: int | None = Field(default=None, gt=0)
 
 
+class CaoSettings(_Strict):
+    """Non-secret CAO settings. The base URL and token come from the environment."""
+
+    provider: str = Field(min_length=1)
+    # CAS skill name -> profile already installed in CAO (no profile is installed by CAS).
+    profiles: dict[str, str] = Field(min_length=1)
+    working_directory: str | None = None
+    poll_interval_s: float = Field(default=1.0, gt=0)
+    request_timeout_s: float = Field(default=30.0, gt=0)
+
+
 class Config(_Strict):
     schema_version: int = 1
     runtime: RuntimeMode
@@ -66,6 +77,7 @@ class Config(_Strict):
     default_model: str | None = None
     store: StorePaths = Field(default_factory=StorePaths)
     upstream_paths: dict[str, Path] = Field(default_factory=dict)
+    cao: CaoSettings | None = None
 
     @field_validator("schema_version")
     @classmethod

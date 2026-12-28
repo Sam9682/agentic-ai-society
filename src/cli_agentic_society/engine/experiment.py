@@ -317,7 +317,11 @@ class ExperimentManager:
                 "refusing to fall back to mock",
                 ExitCode.PREFLIGHT_BLOCKED,
             )
-        return self.runtime_factory(selection), selection
+        try:
+            return self.runtime_factory(selection), selection
+        except Exception as exc:
+            code = getattr(exc, "exit_code", ExitCode.PREFLIGHT_BLOCKED)
+            raise ExperimentError(str(exc), ExitCode(code)) from exc
 
     def _load_arch(self, name: str) -> tuple[Architecture, str]:
         try:

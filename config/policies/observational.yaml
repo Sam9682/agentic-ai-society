@@ -1,0 +1,7 @@
+name: observational
+mode: observational
+required_capabilities: []
+allowed_tools: []
+max_total_tokens: 100000
+max_parallel_agents: 4
+forbid_network: true

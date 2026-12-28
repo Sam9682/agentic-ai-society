@@ -38,6 +38,7 @@ from cli_agentic_society.registry.loader import ArchitectureLoadError, canonical
 from cli_agentic_society.registry.skills import SkillLoadError, SkillRegistry
 from cli_agentic_society.registry.validation import Catalog, validate
 from cli_agentic_society.runtime.audit import load_audit
+from cli_agentic_society.runtime.factory import build_runtime_factory
 from cli_agentic_society.runtime.selection import BackendSelectionError, select_backend
 from cli_agentic_society.storage.store import Store
 
@@ -352,6 +353,7 @@ def experiment_run(
         store = Store(cfg.store.db_path, cfg.store.runs_dir, cfg.store.hidden_tests_dir)
     except Exception as exc:
         _fail(f"cannot open store: {exc}", ExitCode.RUNTIME_ERROR)
+    factory = build_runtime_factory(cfg) if cfg.runtime is RuntimeMode.REAL else None
     with store:
         manager = ExperimentManager(
             cfg,
@@ -359,6 +361,7 @@ def experiment_run(
             validator=lambda a: [
                 str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))
             ],
+            runtime_factory=factory,
         )
         try:
             result = manager.run(manifest, plan_hash=plan_hash, confirm=confirm)

@@ -26,3 +26,11 @@ store:
 # upstream_paths:
 #   cao: ../cli-agent-orchestrator
 #   aap: ../agentic-ai-plateform
+
+# Real runtime only (--runtime real). Endpoint and token come from the environment:
+# CAO_BASE_URL (required), CAO_API_TOKEN (optional). Profiles must already exist in CAO.
+# cao:
+#   provider: <cao provider name>
+#   profiles:            # CAS skill name -> installed CAO profile
+#     solver: cas-solver
+#     critic: cas-critic
