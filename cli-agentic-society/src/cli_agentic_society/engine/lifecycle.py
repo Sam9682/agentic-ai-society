@@ -175,7 +175,8 @@ class Lifecycle:
             raise IllegalTransitionError("agent", cas_agent_id, current.value, new_state.value)
         now = utc_now_iso()
         started = row["started_at"]
-        sets, params = ["state = ?"], [new_state.value]
+        sets: list[str] = ["state = ?"]
+        params: list[Any] = [new_state.value]
         if new_state is AgentState.RUNNING:
             started = now
             sets.append("started_at = ?")

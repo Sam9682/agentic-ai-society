@@ -97,7 +97,7 @@ def test_second_launch_for_attempt_refused(lc: Lifecycle) -> None:
         return "ext"
 
     asyncio.run(lc.launch(a, "cao", launch))
-    with pytest.raises(Exception):  # state is now launched, so no second launch
+    with pytest.raises(IllegalTransitionError):  # state is now launched, so no second launch
         asyncio.run(lc.launch(a, "cao", launch))
     assert calls == [1]
     assert LaunchRefusedError  # exported

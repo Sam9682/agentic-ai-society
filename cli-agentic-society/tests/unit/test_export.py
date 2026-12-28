@@ -74,7 +74,8 @@ def test_all_exports_written(store: Store, tmp_path: Path) -> None:
     assert lineage["candidates"][0]["operator"] == "add_node"
     with open(out["csv"]["events"], encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
-    assert rows[0]["event_id"] == "e1" and json.loads(rows[0]["payload_json"])["payload"]["a"] == "x,y"
+    assert rows[0]["event_id"] == "e1"
+    assert json.loads(rows[0]["payload_json"])["payload"]["a"] == "x,y"
     assert out["aap"].enabled is False
 
 

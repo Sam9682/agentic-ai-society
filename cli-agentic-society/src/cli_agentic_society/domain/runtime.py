@@ -164,7 +164,7 @@ class ModelRecord(CasModel):
         model_ref: str,
         parameters: dict[str, Any] | None = None,
         seed_guaranteed: bool = False,
-    ) -> "ModelRecord":
+    ) -> ModelRecord:
         """Build a record; adds the non-determinism note when no seed guarantee."""
         return cls(
             backend=backend,

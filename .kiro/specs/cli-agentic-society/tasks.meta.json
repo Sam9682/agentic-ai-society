@@ -62,6 +62,41 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798411660733
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443613544
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443616411
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443699678
+      },
+      {
+        "executionId": "2256c8fc-d3dd-41cd-bb87-4b5c4e2a9868",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798444159763
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444224496
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444244081
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444850718
       }
     ],
     "3.1 Implement Pydantic domain models and JSON Schemas": [
@@ -125,6 +160,41 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798411661685
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443615358
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443616588
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443701426
+      },
+      {
+        "executionId": "2256c8fc-d3dd-41cd-bb87-4b5c4e2a9868",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798444160428
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444224734
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444245986
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444848191
       }
     ],
     "4.1 Write the eight `SKILL.md` files and the SkillRegistry": [
@@ -137,6 +207,41 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798411663693
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443615793
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443616798
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443703669
+      },
+      {
+        "executionId": "2256c8fc-d3dd-41cd-bb87-4b5c4e2a9868",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798444160942
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444224979
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444247430
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444849302
       }
     ],
     "4.2 Implement skill compilation to the CAO format": [
@@ -144,6 +249,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405830142
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444904950
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798445946502
       }
     ],
     "5.1 Implement SQLite store, migrations and the single logical writer": [
@@ -207,6 +322,41 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798411665724
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443616176
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443616988
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443705144
+      },
+      {
+        "executionId": "2256c8fc-d3dd-41cd-bb87-4b5c4e2a9868",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798444161275
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444225287
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444249635
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444847017
       }
     ],
     "6.1 Implement the BudgetController and ledger": [
@@ -253,6 +403,36 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798411667585
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443617270
+      },
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443706796
+      },
+      {
+        "executionId": "2256c8fc-d3dd-41cd-bb87-4b5c4e2a9868",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798444161703
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444225569
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444250916
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444851345
       }
     ],
     "7.3 Implement state machines, intent journal and session mapping": [
@@ -277,6 +457,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405831482
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798445994851
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798446570918
       }
     ],
     "9.1 Implement the controlled Mailbox": [
@@ -284,6 +474,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405831613
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798446580722
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447216742
       }
     ],
     "9.2 Implement the CognitiveGraphRunner and scheduler": [
@@ -347,6 +547,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405833142
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798446581646
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447217895
       }
     ],
     "11.2 Implement splits and the FreezeGate": [
@@ -368,6 +578,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405833589
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798446582828
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447215162
       }
     ],
     "12.2 Implement KPI functions": [
@@ -375,6 +595,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405833713
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798446584549
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447219354
       }
     ],
     "13.1 Implement mutation operators and deterministic repair": [
@@ -403,6 +633,16 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405834364
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798446585912
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447214412
       }
     ],
     "14.1 Implement CaoRuntime for verified capabilities only": [
@@ -410,6 +650,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405834573
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447248829
       }
     ],
     "14.2 Implement AapRuntime for verified capabilities only": [
@@ -417,6 +662,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405834709
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447251136
       }
     ],
     "14.3 Add contract tests from redacted real fixtures": [
@@ -536,6 +786,55 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798409652344
+      }
+    ],
+    "9.5 Write property test for parallelism and structural bounds": [
+      {
+        "executionId": "d32c4156-93ec-4805-b94f-f0e59eebc755",
+        "chatSessionId": "sess_36f04ee6-5a70-42f4-97b8-da8ad4ba55b7",
+        "timestamp": 1798443617440
+      }
+    ],
+    "5. Storage and telemetry": [
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444847577
+      }
+    ],
+    "3. Domain models and architecture registry": [
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444848615
+      }
+    ],
+    "2. Integration audit (Gate G0)": [
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444850941
+      }
+    ],
+    "7. Runtime protocol, mock runtime and lifecycle": [
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798444851722
+      }
+    ],
+    "4. Skill catalogue": [
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798445946825
+      }
+    ],
+    "12. Statistics and KPIs": [
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798447219741
       }
     ]
   }

@@ -16,17 +16,17 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - Ship `config/local.example.yaml` and `config/policies/strict.yaml` without secrets or private URLs
     - _Requirements: 2.2, 14.6_
 
-- [ ] 2. Integration audit (Gate G0)
+- [x] 2. Integration audit (Gate G0)
   - [x] 2.1 Perform the audit of CAO and AAP and write `docs/integration-audit.md`
     - Inspect local clones (configurable sibling paths) before any remote copy; record commit SHA, tags, licences, and per-capability status (verified, partial, unavailable) with file path, validation command and strategy
     - Cover launch/cancel, result retrieval, skills, communication, model parameters, telemetry, AAP governance, persistence and dependencies; document deviations; no secrets
     - If access is impossible, record G0 as BLOCKED with the reason and continue with mock-only work
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8_
-  - [-] 2.2 Implement backend selection and capability gating
+  - [x] 2.2 Implement backend selection and capability gating
     - Implement `select_backend(config, audit)`: AAP launch path if verified, otherwise CAO with verified AAP services only; no implicit mock fallback; refuse in strict mode when required capabilities are not verified
     - _Requirements: 1.9, 1.10, 5.2, 5.3, 9.6_
 
-- [ ] 3. Domain models and architecture registry
+- [x] 3. Domain models and architecture registry
   - [x] 3.1 Implement Pydantic domain models and JSON Schemas
     - Models: Architecture, Limits, nodes/edges, SkillSpec, AgentRequest, AgentHandle, AgentResult, AgentMessage, Usage, CASEvent, PheromoneTrail, RunPlan; export schemas to `schemas/` with `schema_version: 1`
     - _Requirements: 3.1, 5.4, 5.6, 5.9, 6.1, 8.1, 11.1, 11.2_
@@ -36,7 +36,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 3.3 Implement the restricted condition AST
     - Parser and evaluator for allowed operators and typed fields only; no `eval`, `exec` or shell; allowlisted function registry for deterministic, memory and router nodes
     - _Requirements: 3.3, 3.4, 3.5_
-  - [-] 3.4 Implement architecture validation
+  - [x] 3.4 Implement architecture validation
     - Unique ids, edge endpoints, reachability, known role/skill/version, positive budgets, bounded cycles with iteration counter, depth limit, message types, tool-policy compatibility, limits not above experiment limits, model/skill/tool reference resolution
     - _Requirements: 3.6, 3.7, 3.8, 3.9_
   - [ ]* 3.5 Write property test for architecture round trip
@@ -52,16 +52,16 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 4: Condition AST accepts only the allowed grammar**
     - **Validates: Requirements 3.4, 3.5**
 
-- [ ] 4. Skill catalogue
-  - [-] 4.1 Write the eight `SKILL.md` files and the SkillRegistry
+- [x] 4. Skill catalogue
+  - [x] 4.1 Write the eight `SKILL.md` files and the SkillRegistry
     - planner, solver, critic, verifier, aggregator, explorer, pheromone, meta-designer; compute content hash and store version, roles, I/O schemas, permissions, source commit
     - _Requirements: 4.1, 4.2_
-  - [~] 4.2 Implement skill compilation to the CAO format
+  - [x] 4.2 Implement skill compilation to the CAO format
     - Compile to the format discovered in the audit into a dedicated run directory with collision-free names; `cas skills sync --dry-run` lists planned changes without installing; no global installation
     - Runtime tool-policy enforcement is delegated to the adapter, not to skill text
     - _Requirements: 4.3, 4.4, 4.5, 4.6_
 
-- [ ] 5. Storage and telemetry
+- [x] 5. Storage and telemetry
   - [x] 5.1 Implement SQLite store, migrations and the single logical writer
     - Numbered SQL migrations for all tables, `intent_journal`, `schema_migrations`, unique key on (experiment, architecture_hash, task_id, seed, replicate), indexes, append-only JSONL events, separate secure directory for hidden tests
     - _Requirements: 11.8, 11.9, 11.10_
@@ -71,7 +71,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 5.3 Implement log and event redaction
     - Key-name and pattern rules plus injected secret values; store redacted raw errors; never store private chain-of-thought
     - _Requirements: 10.4, 11.7_
-  - [-] 5.4 Implement JSONL, CSV, manifest.json and lineage.json export, plus optional AAP export
+  - [x] 5.4 Implement JSONL, CSV, manifest.json and lineage.json export, plus optional AAP export
     - AAP export only when the audit marks it verified, with the same deduplication keys
     - _Requirements: 11.11, 11.12_
   - [ ]* 5.5 Write property test for event normalization and usage honesty
@@ -102,11 +102,11 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 18: Search budget scopes are independent**
     - **Validates: Requirements 9.8, 9.9**
 
-- [ ] 7. Runtime protocol, mock runtime and lifecycle
+- [x] 7. Runtime protocol, mock runtime and lifecycle
   - [x] 7.1 Define the RuntimeAdapter protocol and Capabilities
     - Operations preflight, prepare_skill, launch, send, wait, cancel, reconcile, events; verified capability flags; model and parameter recording with non-determinism note
     - _Requirements: 5.1, 5.2, 5.9, 5.11_
-  - [-] 7.2 Implement the MockRuntime
+  - [x] 7.2 Implement the MockRuntime
     - Deterministic scripted agents with fictitious usage clearly labeled, configurable failures, timeouts, crashes and missing usage; selected only explicitly
     - _Requirements: 5.2, 5.3, 5.10_
   - [x] 7.3 Implement state machines, intent journal and session mapping
@@ -122,11 +122,11 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 7: Session mapping uniqueness and cleanup**
     - **Validates: Requirements 1.11, 5.10**
 
-- [~] 8. Checkpoint - Core foundation
+- [x] 8. Checkpoint - Core foundation
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Mailbox and graph runner
-  - [~] 9.1 Implement the controlled Mailbox
+  - [x] 9.1 Implement the controlled Mailbox
     - Validate sender identity, run, edge, sequence, size and hash; reject off-topology messages and oversize messages without truncation; emit message.rejected and policy.violation events; CAS mailbox used when direct CAO messaging cannot be constrained
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 10.8_
   - [~] 9.2 Implement the CognitiveGraphRunner and scheduler
@@ -138,7 +138,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [ ]* 9.4 Write property test for off-topology and oversize messages
     - **Property 8: Off-topology messages are rejected unaltered**
     - **Validates: Requirements 6.2, 6.3, 10.8**
-  - [ ] 9.5 Write property test for parallelism and structural bounds
+  - [~] 9.5 Write property test for parallelism and structural bounds
     - **Property 9: Parallelism and structural bounds**
     - **Validates: Requirements 7.1, 7.4**
   - [ ]* 9.6 Write property test for decisions traced before application
@@ -181,7 +181,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - _Requirements: 7.3, 17.4_
 
 - [ ] 11. Benchmarks and evaluator
-  - [~] 11.1 Implement task generators with versioned seeds
+  - [x] 11.1 Implement task generators with versioned seeds
     - Logic/mathematics, Python function or bug fix, constrained planning, and the synthetic cloud-diagnosis extension; structural deduplication; manifests in `benchmarks/manifests/`
     - _Requirements: 12.1, 12.2, 12.3_
   - [~] 11.2 Implement splits and the FreezeGate
@@ -197,11 +197,11 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 25: Evaluator determinism**
     - **Validates: Requirements 12.5**
 
-- [ ] 12. Statistics and KPIs
-  - [~] 12.1 Implement the paired bootstrap and gain classification
+- [x] 12. Statistics and KPIs
+  - [x] 12.1 Implement the paired bootstrap and gain classification
     - Per-task grouping of replicates and seeds, optional stratification, percentile interval, `classify_gain` returning robust, exploratory or inconclusive
     - _Requirements: 16.1, 16.2, 16.3, 16.4_
-  - [~] 12.2 Implement KPI functions
+  - [x] 12.2 Implement KPI functions
     - Success over expected tasks, cost per success (null with zero successes), latency percentiles including timeouts, measurement coverage, no summing across currencies
     - _Requirements: 15.2, 15.3, 15.4_
   - [ ]* 12.3 Write property test for KPI formulas
@@ -224,7 +224,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [~] 13.3 Implement ranking, Pareto archive and shortlist and final selection rules
     - Ordering by success, mean cost, p95, simplicity, hash; exclude violations and incompatible measurements; write rules to `freeze.json` before test access
     - _Requirements: 13.7, 13.8, 13.9, 13.11_
-  - [~] 13.4 Implement the meta-designer JSON Patch validator
+  - [x] 13.4 Implement the meta-designer JSON Patch validator
     - Allow only restricted paths, deny protected paths and limit increases, re-validate the patched Architecture, separate budget, no hidden-solution access
     - _Requirements: 10.7, 13.12_
   - [ ]* 13.5 Write property test for protected-state patches
@@ -247,10 +247,10 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Validates: Requirements 13.7, 13.8, 13.9**
 
 - [ ] 14. Real adapters (scoped to the audit)
-  - [~] 14.1 Implement CaoRuntime for verified capabilities only
+  - [-] 14.1 Implement CaoRuntime for verified capabilities only
     - Launch, wait via the reliable result channel, cancel, reconcile, events and usage mapping according to `docs/integration-audit.md`; unverified capabilities raise explicit refusals; no endpoint is assumed
     - _Requirements: 1.6, 1.10, 5.1, 5.6, 5.9_
-  - [~] 14.2 Implement AapRuntime for verified capabilities only
+  - [-] 14.2 Implement AapRuntime for verified capabilities only
     - AAP launch path when verified, governance and telemetry services, same session id followed through; no second CAO session
     - _Requirements: 1.6, 1.9, 5.1, 10.1, 10.2_
   - [~] 14.3 Add contract tests from redacted real fixtures

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from cli_agentic_society.domain.events import CASEvent
 from cli_agentic_society.telemetry.redaction import REDACTED, Redactor, secret_values_from_env
@@ -10,13 +11,18 @@ from cli_agentic_society.telemetry.redaction import REDACTED, Redactor, secret_v
 
 def test_key_name_rule_and_cot_drop() -> None:
     r = Redactor()
-    out = r.redact({"api_key": "abc", "ok": "fine", "reasoning": "private", "nested": {"Password": "x"}})
+    out = r.redact(
+        {"api_key": "abc", "ok": "fine", "reasoning": "private", "nested": {"Password": "x"}}
+    )
     assert out == {"api_key": REDACTED, "ok": "fine", "nested": {"Password": REDACTED}}
 
 
 def test_pattern_rules() -> None:
     r = Redactor()
-    text = "Authorization: Bearer abcdefgh12345 and sk-abcdefghijk and token=hunter2 AKIAABCDEFGHIJKLMNOP"
+    text = (
+        "Authorization: Bearer abcdefgh12345 and sk-abcdefghijk "
+        "and token=hunter2 AKIAABCDEFGHIJKLMNOP"
+    )
     out = r.redact_text(text)
     for leaked in ("abcdefgh12345", "sk-abcdefghijk", "hunter2", "AKIAABCDEFGHIJKLMNOP"):
         assert leaked not in out
@@ -26,7 +32,7 @@ def test_injected_secret_in_error_and_event() -> None:
     r = Redactor(["s3cr3t-value"])
     assert "s3cr3t-value" not in r.redact_error(RuntimeError("failed with s3cr3t-value"))
     ev = CASEvent(
-        event_id="e1", event_type="agent.error", timestamp=datetime.now(timezone.utc),
+        event_id="e1", event_type="agent.error", timestamp=datetime.now(UTC),
         experiment_id="x", source="cao", payload={"error": "boom s3cr3t-value", "thinking": "hmm"},
     )
     red = r.redact_event(ev)
@@ -38,7 +44,9 @@ def test_env_secret_collection() -> None:
 
 
 @given(
-    secret=st.text(alphabet=st.characters(min_codepoint=33, max_codepoint=126), min_size=4, max_size=20),
+    secret=st.text(
+        alphabet=st.characters(min_codepoint=33, max_codepoint=126), min_size=4, max_size=20
+    ),
     pre=st.text(max_size=20),
     post=st.text(max_size=20),
 )

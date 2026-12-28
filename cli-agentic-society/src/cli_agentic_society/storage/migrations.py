@@ -48,7 +48,8 @@ def applied_versions(conn: sqlite3.Connection) -> dict[int, str]:
     ).fetchone()
     if exists is None:
         return {}
-    return {int(v): str(c) for v, c in conn.execute("SELECT version, checksum FROM schema_migrations")}
+    rows = conn.execute("SELECT version, checksum FROM schema_migrations")
+    return {int(v): str(c) for v, c in rows}
 
 
 def migrate(conn: sqlite3.Connection, directory: Path = DEFAULT_MIGRATIONS_DIR) -> list[int]:

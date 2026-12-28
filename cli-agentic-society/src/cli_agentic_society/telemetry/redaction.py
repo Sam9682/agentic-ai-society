@@ -44,7 +44,9 @@ _ASSIGNMENT = re.compile(
     (?P<val>[^\s"',;&]+)
     """
 )
-_SECRET_ENV_NAME = re.compile(r"(?i)(pass(word|wd)?|secret|token|api[_-]?key|credential|private[_-]?key)")
+_SECRET_ENV_NAME = re.compile(
+    r"(?i)(pass(word|wd)?|secret|token|api[_-]?key|credential|private[_-]?key)"
+)
 
 
 def secret_values_from_env(
@@ -52,7 +54,10 @@ def secret_values_from_env(
 ) -> list[str]:
     """Collect values of environment variables whose names look sensitive."""
     source = os.environ if env is None else env
-    return [v for k, v in source.items() if v and len(v) >= min_length and _SECRET_ENV_NAME.search(k)]
+    return [
+        v for k, v in source.items()
+        if v and len(v) >= min_length and _SECRET_ENV_NAME.search(k)
+    ]
 
 
 class Redactor:
@@ -76,7 +81,10 @@ class Redactor:
             else:
                 out = pat.sub(REDACTED, out)
         out = _ASSIGNMENT.sub(
-            lambda m: m.group("val") if m.group("val") == REDACTED else f"{m.group('key')}{m.group('sep')}{REDACTED}",
+            lambda m: (
+                m.group("val") if m.group("val") == REDACTED
+                else f"{m.group('key')}{m.group('sep')}{REDACTED}"
+            ),
             out,
         )
         # Pattern rules may have re-formed text around a secret; apply exact values again.
@@ -95,7 +103,8 @@ class Redactor:
                     if _COT_KEY.match(k):
                         continue
                     key = self.redact_text(k)
-                    result[key] = REDACTED if _SENSITIVE_KEY.search(k) and v is not None else self.redact(v)
+                    sensitive = _SENSITIVE_KEY.search(k) and v is not None
+                    result[key] = REDACTED if sensitive else self.redact(v)
                 else:
                     result[k] = self.redact(v)
             return result
