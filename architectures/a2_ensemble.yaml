@@ -3,7 +3,7 @@ id: a2_ensemble
 version: "0.1.0"
 family: ensemble
 description: Ensemble borne de N=3 solveurs independants agreges par un juge
-model_ref: auto
+model_ref: baseline-model
 entrypoints: [solve_1, solve_2, solve_3]
 outputs: [final]
 limits:
