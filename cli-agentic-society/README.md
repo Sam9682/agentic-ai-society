@@ -23,8 +23,8 @@ architecture search, the experimental protocol, cognitive policies, instrumentat
   smoke manifest was run, in mock mode. No result in this repository supports a claim about the
   relative performance of the architectures.
 - Real-backend integration tests (`tests/integration`) are opt-in (`CAS_REAL_TESTS=1`) and have not
-  been run. Acceptance status per criterion belongs in `docs/acceptance-report.md`
-  (not written yet).
+  been run. Acceptance status per criterion is in `docs/acceptance-report.md`
+  (AC03 and AC08 are BLOCKED).
 
 ## Install
 

@@ -291,7 +291,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - Filters by experiment, family, domain, model and status; visible fictitious-data banner for mock; no external requests
     - _Requirements: 15.1, 15.9, 15.10_
 
-- [ ] 18. CI, documentation and acceptance
+- [x] 18. CI, documentation and acceptance
   - [x] 18.1 Add the CI workflow
     - Mock-only pytest, ruff and mypy; no network, no spending; real tests opt-in
     - _Requirements: 17.2, 17.3, 17.9_
@@ -301,11 +301,11 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 18.3 Write end-to-end mock tests
     - 3-task smoke from a clean clone without network, A0 vs A3 comparison, mutation and export, fictitious data labeled
     - _Requirements: 2.4, 17.1, 17.4_
-  - [-] 18.4 Write `docs/acceptance-report.md`
+  - [x] 18.4 Write `docs/acceptance-report.md`
     - PASS, FAIL or BLOCKED for AC01 to AC14 with commands and relevant outputs and no secrets; mark criteria BLOCKED when upstream access is missing
     - _Requirements: 17.5, 17.7_
 
-- [ ] 19. Final checkpoint
+- [x] 19. Final checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
