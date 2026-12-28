@@ -84,6 +84,17 @@ Do the steps in order. Steps 1 to 5 spend nothing.
   ```
   The smoke manifest needs the skills `solver`, `planner`, `critic` and `aggregator`
   (architectures A0 and A3). Other manifests may need more; `cas skills list` shows all.
+
+  To install a profile from your run directory, use CAO's own tooling. Profile names carry a
+  hash suffix, so list the output first:
+  ```bash
+  ls runs/profiles-out/profiles/
+  cao skills add runs/profiles-out/profiles/cas-local-aggregator-6d16641f
+  cao install runs/profiles-out/profiles/cas-local-aggregator-6d16641f.md
+  ```
+  Repeat for each skill your manifest uses. The installed profile name must match the
+  `cao.profiles` entry in step 2. Check the exact subcommands with `cao --help`, since they
+  depend on your CAO version.
 - Provider credentials configured in CAO itself (CAS never sees LLM keys).
 
 **2. Configure CAS** (`config/local.yaml`, git-ignored)
