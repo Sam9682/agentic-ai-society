@@ -18,10 +18,10 @@ from cli_agentic_society.domain.runtime import (
 from cli_agentic_society.runtime.audit import load_audit
 from cli_agentic_society.runtime.base import RuntimeAdapter
 from cli_agentic_society.runtime.cao import (
-    CapabilityRefused,
     CaoProtocolError,
     CaoResponse,
     CaoRuntime,
+    CapabilityRefused,
     extract_envelope,
 )
 

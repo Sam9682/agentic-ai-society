@@ -491,6 +491,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405831776
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798448433137
       }
     ],
     "9.3 Write A0 to A3 architecture manifests": [
@@ -564,6 +569,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405833297
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798448435019
       }
     ],
     "11.3 Implement the independent Evaluator": [
@@ -571,6 +581,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405833456
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798448437542
       }
     ],
     "12.1 Implement the paired bootstrap and gain classification": [
@@ -655,6 +670,11 @@
         "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
         "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
         "timestamp": 1798447248829
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798448191334
       }
     ],
     "14.2 Implement AapRuntime for verified capabilities only": [
@@ -667,6 +687,11 @@
         "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
         "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
         "timestamp": 1798447251136
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798448194968
       }
     ],
     "14.3 Add contract tests from redacted real fixtures": [
@@ -674,6 +699,11 @@
         "executionId": "d0b06229-940f-400d-9aa8-cffeeecd978a",
         "chatSessionId": "sess_fda314cf-560c-404d-b552-a73ca2f44708",
         "timestamp": 1798405834844
+      },
+      {
+        "executionId": "a077d066-1183-47d1-94af-feda254a3cb1",
+        "chatSessionId": "sess_bc1ffe2c-af32-44f5-aa91-065c77033973",
+        "timestamp": 1798448439030
       }
     ],
     "14.4 Add opt-in integration tests (`CAS_REAL_TESTS=1`)": [

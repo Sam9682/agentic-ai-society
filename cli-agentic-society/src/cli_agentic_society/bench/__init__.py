@@ -13,7 +13,20 @@ from cli_agentic_society.bench.generators import (
     write_manifest,
 )
 
+from cli_agentic_society.bench.splits import (
+    FreezeError,
+    FreezeGate,
+    Splits,
+    assign_split,
+    build_splits,
+)
+
 __all__ = [
+    "FreezeError",
+    "FreezeGate",
+    "Splits",
+    "assign_split",
+    "build_splits",
     "DATASET_REF",
     "DIFFICULTIES",
     "FAMILIES",

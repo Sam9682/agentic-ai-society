@@ -129,7 +129,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 9.1 Implement the controlled Mailbox
     - Validate sender identity, run, edge, sequence, size and hash; reject off-topology messages and oversize messages without truncation; emit message.rejected and policy.violation events; CAS mailbox used when direct CAO messaging cannot be constrained
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 10.8_
-  - [~] 9.2 Implement the CognitiveGraphRunner and scheduler
+  - [-] 9.2 Implement the CognitiveGraphRunner and scheduler
     - Bounded parallelism with semaphore, step and node counters, activation order, decision traced before application, budget reservation before launch, timeout and overrun cancellation, `PublicTaskView` whitelist without hidden data
     - _Requirements: 7.1, 7.2, 7.7, 7.8, 7.9, 9.5_
   - [~] 9.3 Write A0 to A3 architecture manifests
@@ -184,10 +184,10 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 11.1 Implement task generators with versioned seeds
     - Logic/mathematics, Python function or bug fix, constrained planning, and the synthetic cloud-diagnosis extension; structural deduplication; manifests in `benchmarks/manifests/`
     - _Requirements: 12.1, 12.2, 12.3_
-  - [~] 11.2 Implement splits and the FreezeGate
+  - [-] 11.2 Implement splits and the FreezeGate
     - Deterministic disjoint search, validation and test splits; block test evaluation until `freeze.json` exists; selection uses validation only
     - _Requirements: 12.2, 12.3, 12.9, 12.10_
-  - [~] 11.3 Implement the independent Evaluator
+  - [-] 11.3 Implement the independent Evaluator
     - Deterministic domain scorers, subprocess sandbox for Python code (no secrets, no network, CPU/memory/time/process limits), hidden tests loaded from the secure directory, planning feasibility before objective, optional labeled LLM judge for secondary metrics only
     - _Requirements: 12.4, 12.5, 12.6, 12.7, 12.8_
   - [ ]* 11.4 Write property test for split reproducibility and disjointness
@@ -247,13 +247,13 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Validates: Requirements 13.7, 13.8, 13.9**
 
 - [ ] 14. Real adapters (scoped to the audit)
-  - [-] 14.1 Implement CaoRuntime for verified capabilities only
+  - [x] 14.1 Implement CaoRuntime for verified capabilities only
     - Launch, wait via the reliable result channel, cancel, reconcile, events and usage mapping according to `docs/integration-audit.md`; unverified capabilities raise explicit refusals; no endpoint is assumed
     - _Requirements: 1.6, 1.10, 5.1, 5.6, 5.9_
-  - [-] 14.2 Implement AapRuntime for verified capabilities only
+  - [x] 14.2 Implement AapRuntime for verified capabilities only
     - AAP launch path when verified, governance and telemetry services, same session id followed through; no second CAO session
     - _Requirements: 1.6, 1.9, 5.1, 10.1, 10.2_
-  - [~] 14.3 Add contract tests from redacted real fixtures
+  - [-] 14.3 Add contract tests from redacted real fixtures
     - Launch, message, result, cancel and missing usage fixtures taken from audited schemas
     - _Requirements: 5.6, 5.9, 17.1_
   - [~] 14.4 Add opt-in integration tests (`CAS_REAL_TESTS=1`)
