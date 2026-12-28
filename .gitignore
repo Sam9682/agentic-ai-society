@@ -35,3 +35,4 @@ htmlcov/
 .vscode/
 .kiro/
 .DS_Store
+.github/
