@@ -1,4 +1,4 @@
-"""Deterministic search/validation/test splits and the FreezeGate (Requirements 12.2, 12.3, 12.9, 12.10).
+"""Deterministic splits and the FreezeGate (Requirements 12.2, 12.3, 12.9, 12.10).
 
 The split of a task is a pure function of ``(dataset_version, seed, structure_key)``, so
 identical inputs always give identical splits, and since the structure key is unique per
@@ -135,8 +135,9 @@ class FreezeGate:
             raise FreezeError(f"test evaluation blocked: unreadable {self.path}") from exc
         selected = data.get("selected_configurations") if isinstance(data, dict) else None
         if not isinstance(selected, list) or not selected:
-            raise FreezeError("test evaluation blocked: freeze.json lists no selected configurations")
-        return data
+            raise FreezeError("test evaluation blocked: freeze.json selects no configurations")
+        result: dict[str, Any] = data
+        return result
 
     def freeze(self, selected_configurations: Sequence[str], **extra: Any) -> dict[str, Any]:
         """Write freeze.json (selected configurations plus selection rules/metadata)."""

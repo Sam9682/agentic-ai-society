@@ -1,0 +1,1 @@
+{"method":"GET","path":"/sessions/{name}/terminals","response":{"status":200,"body":[{"id":"REDACTED_TERMINAL","name":"redacted","provider":"redacted-provider","agent_profile":"redacted-profile"}]}}

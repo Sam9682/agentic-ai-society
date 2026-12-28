@@ -1,0 +1,1 @@
+{"method":"GET","path":"/sessions/{name}/terminals","response":{"status":404,"body":{"detail":"Session not found"}}}

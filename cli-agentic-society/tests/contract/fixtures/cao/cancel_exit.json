@@ -1,0 +1,1 @@
+{"method":"POST","path":"/terminals/{id}/exit","response":{"status":200,"body":{"success":true}}}

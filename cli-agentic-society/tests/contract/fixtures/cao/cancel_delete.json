@@ -1,0 +1,1 @@
+{"method":"DELETE","path":"/sessions/{name}","response":{"status":200,"body":{"success":true}}}

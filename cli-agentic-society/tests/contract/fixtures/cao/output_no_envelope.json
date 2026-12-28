@@ -1,0 +1,1 @@
+{"method":"GET","path":"/terminals/{id}/output","params":{"mode":"last"},"response":{"status":200,"body":{"output":"The answer is 42"}}}

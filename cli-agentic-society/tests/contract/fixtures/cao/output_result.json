@@ -1,0 +1,1 @@
+{"method":"GET","path":"/terminals/{id}/output","params":{"mode":"last"},"response":{"status":200,"body":{"output":"user@host $ run\nCAS_RESULT_BEGIN t1{\"attempt_id\": \"t1\", \"status\": \"completed\", \"output\": {\"answer\": 42}, \"artifact_refs\": [\"a.txt\"]}CAS_RESULT_END t1\n$ "}}}

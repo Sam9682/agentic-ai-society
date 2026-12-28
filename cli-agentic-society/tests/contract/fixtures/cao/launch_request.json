@@ -1,0 +1,1 @@
+{"method":"POST","path":"/sessions","params":{"agent_profile":"redacted-profile","provider":"redacted-provider","session_name":"cas-REDACTED","allowed_tools":["fs_read"],"model":"redacted-model","idempotency_key":"k1"},"response":{"status":201,"body":{}}}
