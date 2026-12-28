@@ -1,0 +1,63 @@
+name: CI
+
+# Mock-only pipeline: no network access to model providers, no secrets, no spending.
+# Real-backend tests (marker "integration") run only when CAS_REAL_TESTS=1 is set,
+# which this workflow never does except via the manual "real-tests" dispatch input.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      real_tests:
+        description: "Run opt-in real-backend tests (may spend money; needs secrets)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: cli-agentic-society
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    env:
+      CAS_REAL_TESTS: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: cli-agentic-society/pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Ruff lint
+        run: ruff check src tests
+      - name: Mypy
+        run: mypy src
+      - name: Pytest (mock only)
+        run: pytest -m "not integration"
+
+  real-tests:
+    # Opt-in only: manual dispatch with real_tests=true.
+    if: github.event_name == 'workflow_dispatch' && inputs.real_tests
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      CAS_REAL_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: pytest -m integration

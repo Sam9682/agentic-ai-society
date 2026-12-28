@@ -54,6 +54,8 @@ class StorePaths(_Strict):
     schemas_dir: Path = Path("schemas")
     # Outside runs_dir and never mounted in agent volumes (Req 11.10).
     hidden_tests_dir: Path = Path("~/.cas/hidden_tests")
+    # Days to keep regenerable artifacts of finished experiments. None keeps everything.
+    retention_days: int | None = Field(default=None, gt=0)
 
 
 class Config(_Strict):

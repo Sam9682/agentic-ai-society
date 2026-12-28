@@ -140,7 +140,12 @@ class CognitiveGraphRunner:
         for n in architecture.nodes:
             self.mailbox.register_agent(n.id, n.id)
         self._edge_count: dict[str, int] = {}
-        self._attempts: dict[str, int] = {}
+        # A resumed run continues attempt numbers, so idempotency keys of earlier (reconciled
+        # or cancelled) sessions are never reused.
+        self._attempts: dict[str, int] = {
+            str(r["node_id"]): int(r["n"]) for r in self.store.query(
+                "SELECT node_id, MAX(attempt) AS n FROM agent_runs WHERE run_id = ? "
+                "GROUP BY node_id", (run_id,))}
         self._inputs: dict[str, dict[str, Any]] = {}
         self._stop_reason: str | None = None
         self._stop_status = "failed"

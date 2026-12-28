@@ -263,7 +263,7 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
 - [x] 15. Checkpoint - Engine, search and adapters
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. CLI and experiment manager
+- [x] 16. CLI and experiment manager
   - [x] 16.1 Implement the `cas` CLI
     - Subcommands doctor, skills list/sync, architectures validate/show, benchmark build, experiment plan/run/status/cancel/resume/report/export, search status; exit codes via `ExitCode`; no real mode on import, install or tests
     - _Requirements: 14.1, 14.5, 14.6_
@@ -273,13 +273,13 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [x] 16.3 Implement `run` with `--confirm` and the ExperimentManager
     - Verify plan hash and authorize only the approved ceiling; refuse real mode without `--confirm`; separate execution status from scientific score; rerun from immutable manifest recording versions and randomness; compare architectures on identical tasks and seeds; evaluate the final test once after freezing
     - _Requirements: 14.3, 14.4, 14.7, 14.9, 16.1, 16.5, 16.6, 16.7_
-  - [~] 16.4 Implement `cancel`, `status` and `resume`
+  - [x] 16.4 Implement `cancel`, `status` and `resume`
     - Reconcile existing external sessions, adopt or cancel, never launch duplicates silently, reach a terminal state with resources released, emergency stop and retention
     - _Requirements: 10.9, 14.8_
   - [ ]* 16.5 Write property test for mock rerun determinism
     - **Property 31: Mock rerun determinism**
     - **Validates: Requirements 14.9**
-  - [~] 16.6 Write CLI example tests for exit codes and refusal paths
+  - [x] 16.6 Write CLI example tests for exit codes and refusal paths
     - Exit codes 0/2/3/4/5/6, missing `--confirm`, strict-mode refusal, no silent mock fallback, low-score completed experiment returns 0
     - _Requirements: 5.3, 9.6, 14.4, 14.6, 14.7_
 
@@ -292,20 +292,20 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - _Requirements: 15.1, 15.9, 15.10_
 
 - [ ] 18. CI, documentation and acceptance
-  - [~] 18.1 Add the CI workflow
+  - [ ] 18.1 Add the CI workflow
     - Mock-only pytest, ruff and mypy; no network, no spending; real tests opt-in
     - _Requirements: 17.2, 17.3, 17.9_
-  - [~] 18.2 Write README and docs
+  - [ ] 18.2 Write README and docs
     - Verified install and run commands, architecture, operations (cleanup, error recovery), limits and exact status; do not claim the pilot was executed
     - _Requirements: 2.4, 17.6, 17.8_
-  - [~] 18.3 Write end-to-end mock tests
+  - [ ] 18.3 Write end-to-end mock tests
     - 3-task smoke from a clean clone without network, A0 vs A3 comparison, mutation and export, fictitious data labeled
     - _Requirements: 2.4, 17.1, 17.4_
-  - [~] 18.4 Write `docs/acceptance-report.md`
+  - [ ] 18.4 Write `docs/acceptance-report.md`
     - PASS, FAIL or BLOCKED for AC01 to AC14 with commands and relevant outputs and no secrets; mark criteria BLOCKED when upstream access is missing
     - _Requirements: 17.5, 17.7_
 
-- [~] 19. Final checkpoint
+- [ ] 19. Final checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

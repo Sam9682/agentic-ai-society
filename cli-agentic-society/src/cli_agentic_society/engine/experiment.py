@@ -44,6 +44,12 @@ from cli_agentic_society.engine.planner import (
     verify_plan_hash,
     write_plan,
 )
+from cli_agentic_society.engine.recovery import (
+    RUN_TERMINAL,
+    Recovery,
+    RecoveryError,
+    RecoveryReport,
+)
 from cli_agentic_society.engine.runner import CognitiveGraphRunner, PublicTaskView, RunOutcome
 from cli_agentic_society.enums import EnforcementMode, ExitCode, RuntimeMode
 from cli_agentic_society.evaluator.core import Evaluator, HiddenStore
@@ -137,6 +143,7 @@ class ExperimentManager:
         self.skills_dir = skills_dir or config.store.skills_dir
         self.audit_path = audit_path
         self.runtime_factory = runtime_factory
+        self._resuming: str | None = None
 
     # ---- entry point -------------------------------------------------------------------
     def run(
@@ -179,6 +186,121 @@ class ExperimentManager:
         jobs, tasks_used = self._prepare_jobs(plan, manifest.seed, manifest_path)
         return self._execute(plan, manifest.model_dump(mode="json"), manifest_hash, jobs,
                              tasks_used, runtime, selection, manifest.seed)
+
+    # ---- cancel, resume ----------------------------------------------------------------
+    def recovery(self, *, require_runtime: bool = False) -> Recovery:
+        """Recovery bound to this process's runtime adapter, if one can be built.
+
+        Without a runtime, sessions that exist upstream are reported as unreleased.
+        """
+        try:
+            runtime: RuntimeAdapter | None = self._runtime()[0]
+        except ExperimentError:
+            if require_runtime:
+                raise
+            runtime = None
+        return Recovery(self.store, runtime)
+
+    def cancel(self, experiment_id: str) -> RecoveryReport:
+        try:
+            return asyncio.run(self.recovery().cancel(experiment_id))
+        except RecoveryError as exc:
+            raise ExperimentError(str(exc), ExitCode.INVALID_CONFIG) from exc
+
+    def emergency_stop(self) -> list[RecoveryReport]:
+        return asyncio.run(self.recovery().emergency_stop())
+
+    def resume(
+        self, experiment_id: str, manifest_path: Path, *, confirm: bool = False
+    ) -> ExperimentResult:
+        """Continue an interrupted experiment after reconciling its sessions.
+
+        Finished runs are kept. Interrupted runs are re-executed under their run id. The plan
+        must hash to the one stored with the experiment.
+        """
+        cfg = self.config
+        real = cfg.runtime is RuntimeMode.REAL
+        if real and not confirm:
+            raise ExperimentError(
+                "real runtime requires --confirm", ExitCode.BUDGET_OR_SECURITY_BLOCK)
+        rows = self.store.query(
+            "SELECT plan_hash, manifest_hash, runtime_mode, fictitious, manifest_json "
+            "FROM experiments WHERE experiment_id = ?", (experiment_id,))
+        if not rows:
+            raise ExperimentError(f"unknown experiment: {experiment_id}", ExitCode.INVALID_CONFIG)
+        stored = rows[0]
+        if stored["runtime_mode"] != cfg.runtime.value:
+            raise ExperimentError(
+                f"experiment ran with runtime {stored['runtime_mode']}, config says "
+                f"{cfg.runtime.value}; refusing to resume under another runtime",
+                ExitCode.BUDGET_OR_SECURITY_BLOCK)
+        try:
+            plan = build_plan(manifest_path, cfg, audit_path=self.audit_path)
+            manifest, manifest_hash = load_manifest(manifest_path)
+        except PlanError as exc:
+            raise ExperimentError(str(exc), ExitCode.INVALID_CONFIG) from exc
+        if plan.plan_hash != stored["plan_hash"] or manifest_hash != stored["manifest_hash"]:
+            raise ExperimentError(
+                f"plan or manifest changed since experiment {experiment_id} started "
+                f"(stored {stored['plan_hash']}, current {plan.plan_hash}); refusing to resume",
+                ExitCode.BUDGET_OR_SECURITY_BLOCK)
+        if plan.blockers:
+            raise ExperimentError(
+                "plan is blocked: " + "; ".join(plan.blockers), ExitCode.PREFLIGHT_BLOCKED)
+
+        runtime, selection = self._runtime()
+        recovery = Recovery(self.store, runtime)
+        try:
+            asyncio.run(recovery.prepare_resume(experiment_id))
+        except RecoveryError as exc:
+            state = self.lifecycle.experiment_state(experiment_id)
+            code = (ExitCode.RUNTIME_ERROR if state is ExperimentState.RUNNING
+                    else ExitCode.INVALID_CONFIG)
+            raise ExperimentError(str(exc), code) from exc
+        mock = cfg.runtime is RuntimeMode.MOCK
+        mode = EnforcementMode.OBSERVATIONAL if mock else cfg.policy.mode
+        self._resuming = experiment_id
+        try:
+            jobs, _ = self._prepare_jobs(plan, manifest.seed, manifest_path)
+        except ExperimentError:
+            raise
+        finally:
+            self._resuming = None
+        existing: dict[tuple[str, str, int, int], tuple[str, str]] = {
+            (str(r["architecture_hash"]), str(r["task_id"]), int(r["seed"]), int(r["replicate"])):
+                (str(r["run_id"]), str(r["state"]))
+            for r in self.store.query(
+                "SELECT run_id, architecture_hash, task_id, seed, replicate, state FROM runs "
+                "WHERE experiment_id = ?", (experiment_id,))}
+        spent = self.store.query(
+            "SELECT COALESCE(SUM(l.reserved - l.released), 0) AS n FROM budget_ledger l "
+            "JOIN runs r ON r.run_id = l.run_id WHERE l.experiment_id = ? AND l.scope = 'task' "
+            "AND l.dimension = 'tokens' AND r.state IN ('completed','failed','timed_out',"
+            "'cancelled')", (experiment_id,))
+        consumed = int(spent[0]["n"])
+        stop_reason: str | None = None
+        state = ExperimentState.COMPLETED
+        try:
+            consumed, stop_reason = asyncio.run(self._run_jobs(
+                experiment_id, plan, jobs, runtime, mode, selection, existing, consumed))
+            if stop_reason is not None:
+                state = ExperimentState.FAILED
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            asyncio.run(recovery.cancel(experiment_id, "interrupted"))
+            raise ExperimentInterrupted(experiment_id) from None
+        except Exception as exc:
+            asyncio.run(recovery.cancel(experiment_id, type(exc).__name__))
+            raise ExperimentError(
+                f"experiment {experiment_id} failed: {type(exc).__name__}: {exc}",
+                ExitCode.RUNTIME_ERROR) from exc
+        self._finish(experiment_id, state, {"resumed": True, **(
+            {"stop_reason": stop_reason} if stop_reason else {})})
+        comparison = self._compare(experiment_id, plan, jobs, manifest.seed)
+        (self.store.runs_dir / experiment_id / "comparison.json").write_text(
+            json.dumps(comparison, indent=2, sort_keys=True), encoding="utf-8")
+        rerun = json.loads(stored["manifest_json"] or "{}").get("rerun_of")
+        return self._result(experiment_id, plan, manifest_hash, rerun, consumed, stop_reason,
+                            comparison, state)
 
     # ---- preparation -------------------------------------------------------------------
     def _runtime(self) -> tuple[RuntimeAdapter, BackendSelection]:
@@ -266,13 +388,23 @@ class ExperimentManager:
         used = {j.task.task_id: j.task for j in jobs}
         return jobs, used
 
+    def _test_marker_is_ours(self, run_dir: Path) -> bool:
+        """The test split runs once; only the experiment that wrote the marker may resume it."""
+        if self._resuming is None:
+            return False
+        try:
+            data = json.loads((run_dir / TEST_MARKER).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return isinstance(data, dict) and data.get("experiment_id") == self._resuming
+
     def _frozen_architectures(self, plan: RunPlan, phase: PlanPhase) -> list[str]:
         run_dir = Path(plan.artifact_dir)
         try:
             frozen = FreezeGate(run_dir).load()
         except FreezeError as exc:
             raise ExperimentError(str(exc), ExitCode.BUDGET_OR_SECURITY_BLOCK) from exc
-        if (run_dir / TEST_MARKER).exists():
+        if (run_dir / TEST_MARKER).exists() and not self._test_marker_is_ours(run_dir):
             raise ExperimentError(
                 f"the final test of {plan.manifest_name} was already evaluated; it runs once",
                 ExitCode.BUDGET_OR_SECURITY_BLOCK,
@@ -413,6 +545,8 @@ class ExperimentManager:
     async def _run_jobs(
         self, exp_id: str, plan: RunPlan, jobs: list[_Job], runtime: RuntimeAdapter,
         mode: EnforcementMode, selection: BackendSelection,
+        existing: dict[tuple[str, str, int, int], tuple[str, str]] | None = None,
+        consumed: int = 0,
     ) -> tuple[int, str | None]:
         registry = SkillRegistry(self.skills_dir).load()
         skills = {s.name: s for s in registry.all()}
@@ -420,17 +554,23 @@ class ExperimentManager:
         gate = FreezeGate(Path(plan.artifact_dir))
         evaluator = Evaluator(hidden, freeze_gate=gate)
         backend = selection.launch_backend.value
-        consumed = 0
         seen: dict[tuple[str, str], int] = defaultdict(int)
         for job in jobs:
+            col = seen[(job.arch_hash, job.task.task_id)]
+            seen[(job.arch_hash, job.task.task_id)] += 1
+            prior = (existing or {}).get(
+                (job.arch_hash, job.task.task_id, job.seed, job.replicate + col * 1000))
+            if prior is not None and prior[1] in RUN_TERMINAL:
+                continue  # finished before the interruption
             remaining = plan.token_ceiling - consumed
             if remaining <= 0:
                 return consumed, "token_ceiling_reached"
             limit = min(plan.tokens_per_run, job.arch.limits.total_tokens, remaining)
-            run_id = new_id("run")
-            col = seen[(job.arch_hash, job.task.task_id)]
-            seen[(job.arch_hash, job.task.task_id)] += 1
-            self._insert_run(exp_id, run_id, job, col)
+            if prior is not None:
+                run_id = prior[0]  # interrupted run: re-executed under the same run id
+            else:
+                run_id = new_id("run")
+                self._insert_run(exp_id, run_id, job, col)
             budget = BudgetController(
                 self.store, exp_id,
                 {Scope.TASK: {"tokens": limit, "llm_calls": job.arch.limits.max_llm_calls}},

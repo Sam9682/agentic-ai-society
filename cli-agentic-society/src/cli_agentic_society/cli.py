@@ -5,8 +5,8 @@ Nothing here starts a real run on import or install. The runtime mode is read fr
 ``ExitCode``: 0 ok, 2 invalid config, 3 preflight blocked, 4 budget or security block,
 5 runtime error, 6 interrupted.
 
-``experiment plan`` (16.2), ``run`` and ``report`` (16.3) are wired. ``cancel/resume`` arrive in
-task 16.4; until then they validate their inputs and refuse with exit code 5.
+``experiment plan`` (16.2), ``run``/``report`` (16.3) and ``cancel``/``resume``/``cleanup``
+(16.4) are wired.
 """
 from __future__ import annotations
 
@@ -26,6 +26,11 @@ from cli_agentic_society.engine.planner import (
     PlanError,
     build_plan,
     write_plan,
+)
+from cli_agentic_society.engine.recovery import (
+    RecoveryReport,
+    apply_retention,
+    retention_candidates,
 )
 from cli_agentic_society.enums import ExitCode, RuntimeMode
 from cli_agentic_society.registry.compile import CompileCollisionError, compile_skills
@@ -286,13 +291,6 @@ def benchmark_build(
 # ---- experiment --------------------------------------------------------------------------
 
 
-def _not_wired(command: str, task: str) -> NoReturn:
-    _fail(
-        f"experiment {command} is not available yet (ExperimentManager, task {task})",
-        ExitCode.RUNTIME_ERROR,
-    )
-
-
 @exp_app.command("plan")
 def experiment_plan(
     manifest: Annotated[Path, typer.Argument(help="Experiment manifest.")],
@@ -408,16 +406,63 @@ def experiment_status(
         )
 
 
+def _manager(cfg: Config, store: Store) -> ExperimentManager:
+    catalog = _catalog(cfg, _registry(cfg.store.skills_dir))
+    return ExperimentManager(
+        cfg,
+        store,
+        validator=lambda a: [str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))],
+    )
+
+
+def _echo_recovery(report: RecoveryReport) -> None:
+    typer.echo(f"experiment: {report.experiment_id} ({report.state})")
+    typer.echo(
+        f"sessions: adopted={len(report.adopted)} cancelled={len(report.cancelled)} "
+        f"missing={len(report.missing)}"
+    )
+    typer.echo(
+        f"runs cancelled: {len(report.runs_cancelled)}, runs reset: {len(report.runs_reset)}, "
+        f"reservations settled: {report.reservations_settled}"
+    )
+    for item in report.unresolved:
+        typer.echo(f"unresolved: {item}", err=True)
+    for item in report.unreleased:
+        typer.echo(f"unreleased: {item}", err=True)
+
+
 @exp_app.command("cancel")
 def experiment_cancel(
-    experiment_id: Annotated[str, typer.Argument()],
+    experiment_id: Annotated[str | None, typer.Argument()] = None,
     config: ConfigOpt = DEFAULT_CONFIG,
+    runtime: RuntimeOpt = None,
+    emergency: Annotated[
+        bool, typer.Option("--emergency", help="Cancel every active experiment.")
+    ] = False,
 ) -> None:
-    """Cancel an experiment and release its sessions."""
-    cfg = _config(config)
+    """Cancel an experiment and release its sessions and reserved budget."""
+    if (experiment_id is None) != emergency:
+        _fail("give an experiment id, or --emergency without one", ExitCode.INVALID_CONFIG)
+    cfg = _config(config, runtime)
     with _open_store(cfg) as store:
-        _require_experiment(store, experiment_id)
-    _not_wired("cancel", "16.4")
+        manager = _manager(cfg, store)
+        if emergency:
+            reports = manager.emergency_stop()
+            typer.echo(f"emergency stop: {len(reports)} experiment(s)")
+        else:
+            assert experiment_id is not None
+            _require_experiment(store, experiment_id)
+            try:
+                reports = [manager.cancel(experiment_id)]
+            except ExperimentError as exc:
+                _fail(str(exc), exc.exit_code)
+        for report in reports:
+            _echo_recovery(report)
+        if any(not r.clean for r in reports):
+            _fail(
+                "some sessions could not be released; clean them up manually",
+                ExitCode.RUNTIME_ERROR,
+            )
 
 
 @exp_app.command("resume")
@@ -426,14 +471,62 @@ def experiment_resume(
     config: ConfigOpt = DEFAULT_CONFIG,
     runtime: RuntimeOpt = None,
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    manifest: Annotated[
+        Path | None, typer.Option("--manifest", help="Manifest of the experiment (required).")
+    ] = None,
 ) -> None:
     """Resume after reconciling existing sessions; never launches duplicates."""
     cfg = _config(config, runtime)
     if cfg.runtime is RuntimeMode.REAL and not confirm:
         _fail("real runtime requires --confirm", ExitCode.BUDGET_OR_SECURITY_BLOCK)
+    if manifest is None:
+        _fail("resume needs --manifest", ExitCode.INVALID_CONFIG)
+    if not manifest.exists():
+        _fail(f"manifest not found: {manifest}", ExitCode.INVALID_CONFIG)
     with _open_store(cfg) as store:
         _require_experiment(store, experiment_id)
-    _not_wired("resume", "16.4")
+        manager = _manager(cfg, store)
+        try:
+            result = manager.resume(experiment_id, manifest, confirm=confirm)
+        except ExperimentError as exc:
+            _fail(str(exc), exc.exit_code)
+        except OSError as exc:
+            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+    if result.fictitious:
+        typer.echo("note: mock runtime, data are fictitious")
+    typer.echo(f"experiment: {result.experiment_id} ({result.state})")
+    typer.echo(
+        f"execution: {result.executed_runs}/{result.planned_runs} runs, "
+        f"states={json.dumps(result.run_states, sort_keys=True)}"
+    )
+    typer.echo(f"score: {result.successes}/{result.evaluated_runs} evaluated runs succeeded")
+    typer.echo(f"tokens consumed: {result.tokens_consumed}")
+    if result.stop_reason:
+        _fail(f"stopped: {result.stop_reason}", ExitCode.BUDGET_OR_SECURITY_BLOCK)
+
+
+@exp_app.command("cleanup")
+def experiment_cleanup(
+    config: ConfigOpt = DEFAULT_CONFIG,
+    apply: Annotated[bool, typer.Option("--apply", help="Delete; default lists only.")] = False,
+) -> None:
+    """Apply store.retention_days to artifacts of finished experiments."""
+    cfg = _config(config)
+    days = cfg.store.retention_days
+    if days is None:
+        typer.echo("retention: not configured (store.retention_days); nothing to do")
+        return
+    with _open_store(cfg) as store:
+        paths = retention_candidates(store, days)
+    for p in paths:
+        typer.echo(f"{'delete' if apply else 'would delete'}\t{p}")
+    if apply:
+        try:
+            typer.echo(f"deleted {apply_retention(paths)} directories")
+        except OSError as exc:
+            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+    else:
+        typer.echo(f"{len(paths)} directories older than {days} days (use --apply)")
 
 
 @exp_app.command("report")
