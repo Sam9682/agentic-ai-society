@@ -1,13 +1,125 @@
 {
+  "$defs": {
+    "PlanPhase": {
+      "additionalProperties": false,
+      "properties": {
+        "architectures": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Architectures",
+          "type": "array"
+        },
+        "candidates": {
+          "minimum": 0,
+          "title": "Candidates",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "replicates": {
+          "minimum": 1,
+          "title": "Replicates",
+          "type": "integer"
+        },
+        "runs": {
+          "minimum": 0,
+          "title": "Runs",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "task_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Task Ids",
+          "type": "array"
+        },
+        "token_ceiling": {
+          "minimum": 0,
+          "title": "Token Ceiling",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "candidates",
+        "replicates",
+        "runs",
+        "token_ceiling"
+      ],
+      "title": "PlanPhase",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
+  "description": "Immutable plan. ``plan_hash`` covers every other field.",
   "properties": {
     "artifact_dir": {
       "title": "Artifact Dir",
       "type": "string"
     },
+    "blockers": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Blockers",
+      "type": "array"
+    },
+    "cost_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cost Reason"
+    },
+    "estimated_cost": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Estimated Cost"
+    },
+    "fictitious": {
+      "default": false,
+      "title": "Fictitious",
+      "type": "boolean"
+    },
+    "isolation": {
+      "additionalProperties": true,
+      "title": "Isolation",
+      "type": "object"
+    },
+    "kind": {
+      "default": "",
+      "title": "Kind",
+      "type": "string"
+    },
     "manifest_hash": {
       "pattern": "^sha256:[0-9a-f]{64}$",
       "title": "Manifest Hash",
+      "type": "string"
+    },
+    "manifest_name": {
+      "default": "",
+      "title": "Manifest Name",
       "type": "string"
     },
     "max_sessions": {
@@ -22,9 +134,21 @@
       "title": "Missing Capabilities",
       "type": "array"
     },
+    "phases": {
+      "items": {
+        "$ref": "#/$defs/PlanPhase"
+      },
+      "title": "Phases",
+      "type": "array"
+    },
     "plan_hash": {
       "pattern": "^sha256:[0-9a-f]{64}$",
       "title": "Plan Hash",
+      "type": "string"
+    },
+    "runtime": {
+      "default": "",
+      "title": "Runtime",
       "type": "string"
     },
     "schema_version": {
@@ -43,6 +167,18 @@
     "token_ceiling": {
       "minimum": 0,
       "title": "Token Ceiling",
+      "type": "integer"
+    },
+    "tokens_per_run": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Tokens Per Run",
+      "type": "integer"
+    },
+    "total_runs": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Runs",
       "type": "integer"
     },
     "versions": {

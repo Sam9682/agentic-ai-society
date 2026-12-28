@@ -1,0 +1,11 @@
+# 30-task calibration batch (Req 14.11), run before the pilot.
+schema_version: 1
+name: calibration
+kind: calibration
+dataset: benchmarks/manifests/cas-benchmark-v1.yaml
+seed: 42
+tokens_per_run: 8000
+phases:
+  - name: calibration
+    architectures: [a0_single.yaml, a3_pipeline.yaml]
+    task_count: 30

@@ -5,8 +5,8 @@ Nothing here starts a real run on import or install. The runtime mode is read fr
 ``ExitCode``: 0 ok, 2 invalid config, 3 preflight blocked, 4 budget or security block,
 5 runtime error, 6 interrupted.
 
-``experiment plan/run/cancel/resume`` are wired to the ExperimentManager in tasks 16.2 to 16.4.
-Until then they validate their inputs and refuse with exit code 5 instead of pretending to work.
+``experiment plan`` (16.2), ``run`` and ``report`` (16.3) are wired. ``cancel/resume`` arrive in
+task 16.4; until then they validate their inputs and refuse with exit code 5.
 """
 from __future__ import annotations
 
@@ -20,6 +20,13 @@ import typer
 from cli_agentic_society.bench import FAMILIES, generate_dataset, write_manifest
 from cli_agentic_society.config import Config, ConfigError, load_config
 from cli_agentic_society.domain.architecture import Architecture, Limits
+from cli_agentic_society.engine.experiment import ExperimentError, ExperimentManager
+from cli_agentic_society.engine.planner import (
+    PlanBudgetError,
+    PlanError,
+    build_plan,
+    write_plan,
+)
 from cli_agentic_society.enums import ExitCode, RuntimeMode
 from cli_agentic_society.registry.compile import CompileCollisionError, compile_skills
 from cli_agentic_society.registry.loader import ArchitectureLoadError, canonical_hash, load
@@ -293,10 +300,39 @@ def experiment_plan(
     runtime: RuntimeOpt = None,
 ) -> None:
     """Build the immutable Run_Plan without executing anything."""
-    _config(config, runtime)
+    cfg = _config(config, runtime)
     if not manifest.exists():
         _fail(f"manifest not found: {manifest}", ExitCode.INVALID_CONFIG)
-    _not_wired("plan", "16.2")
+    try:
+        plan = build_plan(manifest, cfg)
+        path = write_plan(plan)
+    except PlanBudgetError as exc:
+        _fail(str(exc), ExitCode.BUDGET_OR_SECURITY_BLOCK)
+    except PlanError as exc:
+        _fail(str(exc), ExitCode.INVALID_CONFIG)
+    except OSError as exc:
+        _fail(f"cannot write plan: {exc}", ExitCode.RUNTIME_ERROR)
+    typer.echo(f"plan: {plan.manifest_name} ({plan.kind}), runtime={plan.runtime}")
+    if plan.fictitious:
+        typer.echo("note: mock runtime, data are fictitious")
+    typer.echo(f"tasks: {len(plan.tasks)}")
+    for ph in plan.phases:
+        typer.echo(
+            f"phase {ph.name}: {ph.candidates} candidates x {len(ph.task_ids)} tasks x "
+            f"{ph.replicates} replicates = {ph.runs} runs"
+        )
+    typer.echo(f"runs: {plan.total_runs} (max sessions {plan.max_sessions})")
+    typer.echo(f"token ceiling: {plan.token_ceiling} ({plan.tokens_per_run} per run)")
+    cost = "unknown" if plan.estimated_cost is None else str(plan.estimated_cost)
+    typer.echo(f"cost: {cost}" + (f" ({plan.cost_reason})" if plan.cost_reason else ""))
+    typer.echo(f"missing capabilities: {', '.join(plan.missing_capabilities) or 'none'}")
+    for b in plan.blockers:
+        typer.echo(f"blocker: {b}")
+    typer.echo(f"isolation: {json.dumps(plan.isolation, sort_keys=True)}")
+    typer.echo(f"artifact folder: {plan.artifact_dir}")
+    typer.echo(f"plan file: {path}")
+    typer.echo(f"plan hash: {plan.plan_hash}")
+    typer.echo("nothing was executed")
 
 
 @exp_app.command("run")
@@ -313,7 +349,39 @@ def experiment_run(
         _fail("real runtime requires --confirm", ExitCode.BUDGET_OR_SECURITY_BLOCK)
     if not manifest.exists():
         _fail(f"manifest not found: {manifest}", ExitCode.INVALID_CONFIG)
-    _not_wired("run", "16.3")
+    catalog = _catalog(cfg, _registry(cfg.store.skills_dir))
+    try:
+        store = Store(cfg.store.db_path, cfg.store.runs_dir, cfg.store.hidden_tests_dir)
+    except Exception as exc:
+        _fail(f"cannot open store: {exc}", ExitCode.RUNTIME_ERROR)
+    with store:
+        manager = ExperimentManager(
+            cfg,
+            store,
+            validator=lambda a: [
+                str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))
+            ],
+        )
+        try:
+            result = manager.run(manifest, plan_hash=plan_hash, confirm=confirm)
+        except ExperimentError as exc:
+            _fail(str(exc), exc.exit_code)
+        except OSError as exc:
+            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+    if result.fictitious:
+        typer.echo("note: mock runtime, data are fictitious")
+    if result.rerun_of:
+        typer.echo(f"rerun of: {result.rerun_of}")
+    typer.echo(f"experiment: {result.experiment_id} ({result.state})")
+    typer.echo(f"plan hash: {result.plan_hash}")
+    typer.echo(
+        f"execution: {result.executed_runs}/{result.planned_runs} runs, "
+        f"states={json.dumps(result.run_states, sort_keys=True)}"
+    )
+    typer.echo(f"score: {result.successes}/{result.evaluated_runs} evaluated runs succeeded")
+    typer.echo(f"tokens consumed: {result.tokens_consumed}")
+    if result.stop_reason:
+        _fail(f"stopped: {result.stop_reason}", ExitCode.BUDGET_OR_SECURITY_BLOCK)
 
 
 @exp_app.command("status")
@@ -372,24 +440,24 @@ def experiment_resume(
 def experiment_report(
     experiment_id: Annotated[str, typer.Argument()],
     config: ConfigOpt = DEFAULT_CONFIG,
+    dest: Annotated[Path | None, typer.Option("--dest")] = None,
 ) -> None:
-    """Summary from stored data (the full ReportBuilder arrives in task 17)."""
+    """Write report.json, CSV files and the static dashboard from stored data."""
+    from cli_agentic_society.reports import ReportBuilder, ReportError
+
     cfg = _config(config)
+    target = dest or cfg.store.runs_dir / experiment_id / "report"
     with _open_store(cfg) as store:
-        exp = _require_experiment(store, experiment_id)
-        events = store.query(
-            "SELECT event_type, COUNT(*) AS n FROM events WHERE experiment_id = ? "
-            "GROUP BY event_type",
-            (experiment_id,),
-        )
-        _echo_json(
-            {
-                "experiment_id": experiment_id,
-                "state": exp["state"],
-                "fictitious": bool(exp["fictitious"]),
-                "events": {r["event_type"]: r["n"] for r in events},
-            }
-        )
+        _require_experiment(store, experiment_id)
+        try:
+            out = ReportBuilder(store).build_and_write(target, [experiment_id])
+        except (ReportError, OSError) as exc:
+            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+    if out["report"].get("banner"):
+        typer.echo(out["report"]["banner"])
+    typer.echo(f"report: {out['json']}")
+    typer.echo(f"dashboard: {out['html']}")
+    typer.echo(f"csv: {', '.join(sorted(out['csv']))}")
 
 
 @exp_app.command("export")

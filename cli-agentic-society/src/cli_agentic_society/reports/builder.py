@@ -243,6 +243,45 @@ class ReportBuilder:
             out[name] = path
         return out
 
+    def dashboard_rows(
+        self,
+        experiment_ids: Iterable[str] | None = None,
+        filters: ReportFilters | None = None,
+    ) -> list[dict[str, Any]]:
+        """One row per expected run, used by the dashboard filters (15.1)."""
+        filters = filters or ReportFilters()
+        wanted = tuple(experiment_ids) if experiment_ids is not None else filters.experiments
+        exps = self._experiments(wanted)
+        if filters.experiments is not None:
+            exps = [e for e in exps if e["experiment_id"] in filters.experiments]
+        fict = {
+            e["experiment_id"]: bool(e["fictitious"] or e["runtime_mode"] == "mock")
+            for e in exps
+        }
+        return [
+            {
+                "run_id": r["run_id"], "experiment_id": r["experiment_id"],
+                "family": r["family"], "domain": r["domain"], "model": r["model"],
+                "state": r["state"], "status": r["class"], "class": r["class"],
+                "score": r["score"], "duration_ms": r["duration_ms"],
+                "fictitious": fict.get(r["experiment_id"], False),
+            }
+            for r in self._runs(list(fict), filters)
+        ]
+
+    def write_html(
+        self,
+        report: Mapping[str, Any],
+        dest: Path,
+        rows: Sequence[Mapping[str, Any]],
+    ) -> Path:
+        """Write the static self-contained dashboard (15.9, 15.10)."""
+        from cli_agentic_society.reports.dashboard import render_dashboard
+
+        dest = Path(dest)
+        _atomic_write(dest, render_dashboard(report, rows).encode("utf-8"))
+        return dest
+
     def build_and_write(
         self,
         dest_dir: Path,
@@ -253,10 +292,12 @@ class ReportBuilder:
     ) -> dict[str, Any]:
         report = self.build(experiment_ids, filters, aap_status=aap_status)
         dest_dir = Path(dest_dir)
+        rows = self.dashboard_rows(experiment_ids, filters)
         return {
             "report": report,
             "json": self.write_json(report, dest_dir / "report.json"),
             "csv": self.write_csv(report, dest_dir),
+            "html": self.write_html(report, dest_dir / "dashboard.html", rows),
         }
 
     # -- loading -------------------------------------------------------------------------
@@ -304,13 +345,17 @@ class ReportBuilder:
         return out
 
     @staticmethod
-    def _group_by_arch(runs: Sequence[dict[str, Any]]) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    def _group_by_arch(
+        runs: Sequence[dict[str, Any]],
+    ) -> dict[tuple[str, str], list[dict[str, Any]]]:
         groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
         for r in runs:
             groups[(r["experiment_id"], r["architecture_hash"])].append(r)
         return dict(sorted(groups.items()))
 
-    def _in_runs(self, sql_prefix: str, run_ids: set[str], key: str = "run_id") -> list[dict[str, Any]]:
+    def _in_runs(
+        self, sql_prefix: str, run_ids: set[str], key: str = "run_id"
+    ) -> list[dict[str, Any]]:
         rows = self.store.query(sql_prefix)
         return [dict(r) for r in rows if r[key] in run_ids]
 
@@ -431,7 +476,8 @@ class ReportBuilder:
             "total_cost": total if complete else None,
             "partial_cost": total,
             "cost_is_complete": complete,
-            "cost_per_run": (total / n_runs) if (complete and total is not None and n_runs) else None,
+            "cost_per_run": (
+                total / n_runs if (complete and total is not None and n_runs) else None),
             "cost_per_success": cost_per_success(total if complete else None, successes),
             "measurement_coverage": cov,
             "missing_share": (1.0 - cov) if cov is not None else None,
@@ -542,7 +588,8 @@ class ReportBuilder:
             {"run_id": a["run_id"], "cas_agent_id": a["cas_agent_id"], "node_id": a["node_id"],
              "role": a["role"], "state": a["state"], "started_at": a["started_at"],
              "finished_at": a["finished_at"], "duration_ms": a["duration_ms"]}
-            for a in sorted(agents, key=lambda x: (x["run_id"], x["started_at"] or "", x["cas_agent_id"]))
+            for a in sorted(
+                agents, key=lambda x: (x["run_id"], x["started_at"] or "", x["cas_agent_id"]))
         ]
 
     def _traces(self, run_ids: set[str]) -> dict[str, list[dict[str, Any]]]:
@@ -580,7 +627,8 @@ class ReportBuilder:
         }
 
     def _pareto(self, perf: Mapping[str, Any], costs: Mapping[str, Any]) -> dict[str, Any]:
-        cost_by = {(c["experiment_id"], c["architecture_hash"]): c for c in costs["by_architecture"]}
+        cost_by = {
+            (c["experiment_id"], c["architecture_hash"]): c for c in costs["by_architecture"]}
         points = []
         for a in perf["by_architecture"]:
             key = (a["experiment_id"], a["architecture_hash"])
@@ -623,7 +671,8 @@ class ReportBuilder:
         summaries = []
         for a in perf["by_architecture"]:
             spec = by_arch[(a["experiment_id"], a["architecture_hash"])][0]["spec"]
-            nodes = [n.get("id") if isinstance(n, Mapping) else str(n) for n in spec.get("nodes", [])]
+            nodes = [
+                n.get("id") if isinstance(n, Mapping) else str(n) for n in spec.get("nodes", [])]
             edges = sorted(edge_key(e) for e in spec.get("edges", []))
             coord = spec.get("coordination")
             summaries.append({
@@ -828,7 +877,9 @@ _COST_COLS = (
 )
 
 
-def _perf_row(base: Mapping[str, Any], scope: str, value: str, b: Mapping[str, Any]) -> dict[str, Any]:
+def _perf_row(
+    base: Mapping[str, Any], scope: str, value: str, b: Mapping[str, Any]
+) -> dict[str, Any]:
     sr = b["success_rate_ic95"] or (None, None)
     ms = b["mean_score_ic95"] or (None, None)
     return {

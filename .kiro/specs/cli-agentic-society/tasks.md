@@ -264,13 +264,13 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. CLI and experiment manager
-  - [-] 16.1 Implement the `cas` CLI
+  - [x] 16.1 Implement the `cas` CLI
     - Subcommands doctor, skills list/sync, architectures validate/show, benchmark build, experiment plan/run/status/cancel/resume/report/export, search status; exit codes via `ExitCode`; no real mode on import, install or tests
     - _Requirements: 14.1, 14.5, 14.6_
-  - [~] 16.2 Implement `plan` and the immutable Run_Plan
+  - [x] 16.2 Implement `plan` and the immutable Run_Plan
     - List versions, tasks, maximum sessions, token ceiling, costs when known, missing capabilities, isolation and artifact folder; hash the plan; compute the pilot plan (5,175 runs, 41.4M tokens) without executing; provide smoke, cas_pilot and ablations manifests, the 3-task smoke and the 30-task calibration batch
     - _Requirements: 14.2, 14.10, 14.11_
-  - [~] 16.3 Implement `run` with `--confirm` and the ExperimentManager
+  - [x] 16.3 Implement `run` with `--confirm` and the ExperimentManager
     - Verify plan hash and authorize only the approved ceiling; refuse real mode without `--confirm`; separate execution status from scientific score; rerun from immutable manifest recording versions and randomness; compare architectures on identical tasks and seeds; evaluate the final test once after freezing
     - _Requirements: 14.3, 14.4, 14.7, 14.9, 16.1, 16.5, 16.6, 16.7_
   - [~] 16.4 Implement `cancel`, `status` and `resume`
@@ -283,11 +283,11 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - Exit codes 0/2/3/4/5/6, missing `--confirm`, strict-mode refusal, no silent mock fallback, low-score completed experiment returns 0
     - _Requirements: 5.3, 9.6, 14.4, 14.6, 14.7_
 
-- [ ] 17. Reports
-  - [-] 17.1 Implement the ReportBuilder
+- [x] 17. Reports
+  - [x] 17.1 Implement the ReportBuilder
     - JSON and CSV outputs plus data model for all KPIs: performance with IC95, costs and missing share, agent activity, communication graph, Gantt, Pareto, latency, swarm evolution, search lineage and rejections, governance and AAP sync
     - _Requirements: 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 15.8_
-  - [~] 17.2 Implement the static self-contained HTML dashboard
+  - [x] 17.2 Implement the static self-contained HTML dashboard
     - Filters by experiment, family, domain, model and status; visible fictitious-data banner for mock; no external requests
     - _Requirements: 15.1, 15.9, 15.10_
 

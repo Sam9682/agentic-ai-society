@@ -5,5 +5,8 @@ from cli_agentic_society.reports.builder import (
     ReportError,
     ReportFilters,
 )
+from cli_agentic_society.reports.dashboard import render_dashboard
 
-__all__ = ["FICTITIOUS_BANNER", "ReportBuilder", "ReportError", "ReportFilters"]
+__all__ = [
+    "FICTITIOUS_BANNER", "ReportBuilder", "ReportError", "ReportFilters", "render_dashboard",
+]

@@ -1,0 +1,20 @@
+# Pilot (Req 14.10): 3,600 + 1,125 + 450 = 5,175 runs at the 8,000-token tier = 41.4M tokens.
+# Planned only; never executed by CI or install.
+schema_version: 1
+name: cas_pilot
+kind: pilot
+dataset: benchmarks/manifests/cas-benchmark-v1.yaml
+seed: 42
+tokens_per_run: 8000
+disjoint_tasks: true
+phases:
+  - name: search            # 24 search candidates x 150 tasks
+    candidates: 24
+    task_count: 150
+  - name: validation        # 6 CAS candidates + 9 references = 15 x 75 tasks
+    candidates: 15
+    task_count: 75
+  - name: final_test        # 2 winners x 75 tasks x 3 replicates
+    candidates: 2
+    task_count: 75
+    replicates: 3
