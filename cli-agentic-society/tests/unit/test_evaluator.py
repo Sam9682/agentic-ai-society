@@ -45,7 +45,13 @@ def test_planning_feasibility_before_objective(setup):
     store, tasks, _ = setup
     ev = Evaluator(store)
     t = tasks["planning"][0]
-    good = ev.evaluate(t.task_id, {"schedule": t.hidden["reference_schedule"]})
+    free = [0] * t.public["workers"]  # reference holds (start, end); assign workers greedily
+    sched = {}
+    for name, (start, end) in sorted(t.hidden["reference_schedule"].items(), key=lambda kv: kv[1]):
+        w = next(i for i, f in enumerate(free) if f <= start)
+        free[w] = end
+        sched[name] = [start, w]
+    good = ev.evaluate(t.task_id, {"schedule": sched})
     assert good.success and good.details["feasible"]
     bad = ev.evaluate(t.task_id, {k: [0, 0] for k in t.hidden["reference_schedule"]})
     if t.public["prerequisites"]:

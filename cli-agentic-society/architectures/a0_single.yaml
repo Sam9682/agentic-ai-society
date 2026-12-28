@@ -1,0 +1,29 @@
+schema_version: 1
+id: a0_single
+version: "0.1.0"
+family: single
+description: Agent unique sans revision (baseline A0)
+model_ref: baseline-model
+entrypoints: [solve]
+outputs: [solve]
+limits:
+  max_nodes: 1
+  max_steps: 2
+  max_revision_rounds: 0
+  total_tokens: 4000
+  max_llm_calls: 2
+  timeout_ms: 120000
+  max_parallel_agents: 1
+memory:
+  kind: session
+  scope: task_run
+nodes:
+  - id: solve
+    kind: agent
+    role: solver
+    skills: [solver]
+    max_output_tokens: 1000
+edges: []
+coordination:
+  kind: single
+  termination: output_ready

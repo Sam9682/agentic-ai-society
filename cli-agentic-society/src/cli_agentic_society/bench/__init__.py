@@ -12,7 +12,6 @@ from cli_agentic_society.bench.generators import (
     generate_tasks,
     write_manifest,
 )
-
 from cli_agentic_society.bench.splits import (
     FreezeError,
     FreezeGate,

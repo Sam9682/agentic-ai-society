@@ -125,20 +125,20 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
 - [x] 8. Checkpoint - Core foundation
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Mailbox and graph runner
+- [x] 9. Mailbox and graph runner
   - [x] 9.1 Implement the controlled Mailbox
     - Validate sender identity, run, edge, sequence, size and hash; reject off-topology messages and oversize messages without truncation; emit message.rejected and policy.violation events; CAS mailbox used when direct CAO messaging cannot be constrained
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 10.8_
-  - [-] 9.2 Implement the CognitiveGraphRunner and scheduler
+  - [x] 9.2 Implement the CognitiveGraphRunner and scheduler
     - Bounded parallelism with semaphore, step and node counters, activation order, decision traced before application, budget reservation before launch, timeout and overrun cancellation, `PublicTaskView` whitelist without hidden data
     - _Requirements: 7.1, 7.2, 7.7, 7.8, 7.9, 9.5_
-  - [~] 9.3 Write A0 to A3 architecture manifests
+  - [x] 9.3 Write A0 to A3 architecture manifests
     - `a0_single`, `a1_single_revision`, `a2_ensemble`, `a3_pipeline` in `architectures/`, validated by the registry
     - _Requirements: 3.11, 7.3_
   - [ ]* 9.4 Write property test for off-topology and oversize messages
     - **Property 8: Off-topology messages are rejected unaltered**
     - **Validates: Requirements 6.2, 6.3, 10.8**
-  - [~] 9.5 Write property test for parallelism and structural bounds
+  - [x] 9.5 Write property test for parallelism and structural bounds
     - **Property 9: Parallelism and structural bounds**
     - **Validates: Requirements 7.1, 7.4**
   - [ ]* 9.6 Write property test for decisions traced before application
@@ -146,19 +146,19 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Validates: Requirements 7.2**
 
 - [ ] 10. Coordination policies A4 to A8
-  - [~] 10.1 Implement A4 hierarchy
+  - [x] 10.1 Implement A4 hierarchy
     - Supervisor subtask plan, bounded specialist catalogue, manifest `a4_hierarchy.yaml`
     - _Requirements: 3.11, 7.3_
-  - [~] 10.2 Implement A5 stigmergy and pheromones
+  - [x] 10.2 Implement A5 stigmergy and pheromones
     - Strength update, weighted allocation with per-trail cap and bounded exploration, uniform fallback with report, public-signal-only rewards, trail events, ablations (uniform, no evaporation, no shared memory), manifest `a5_swarm.yaml`
     - _Requirements: 3.11, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8_
-  - [~] 10.3 Implement A6 blackboard and MemoryStore
+  - [x] 10.3 Implement A6 blackboard and MemoryStore
     - Typed items with TTL, provenance, public score, traced reads, deterministic relevance, isolation between tasks and architectures, manifest `a6_blackboard.yaml`
     - _Requirements: 3.11, 7.5, 7.7_
-  - [~] 10.4 Implement A7 market
+  - [x] 10.4 Implement A7 market
     - Structured bids, bounded audited allocation of fictitious credits, manifest `a7_market.yaml`
     - _Requirements: 3.11, 7.6_
-  - [~] 10.5 Implement A8 recursive decomposition
+  - [x] 10.5 Implement A8 recursive decomposition
     - Global node counter, depth and width bounds, result recomposition, manifest `a8_recursive.yaml`
     - _Requirements: 3.11, 7.4_
   - [ ]* 10.6 Write property test for blackboard TTL and read tracing
@@ -176,18 +176,18 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
   - [ ]* 10.10 Write property test for pheromone allocation conservation
     - **Property 15: Pheromone allocation conserves credits and ignores hidden signals**
     - **Validates: Requirements 8.3, 8.4, 8.5**
-  - [~] 10.11 Write one behavior test per family A0 to A8
+  - [-] 10.11 Write one behavior test per family A0 to A8
     - Behavior tests on the mock runtime for each family, plus rejection of invalid graphs and unbounded cycles
     - _Requirements: 7.3, 17.4_
 
-- [ ] 11. Benchmarks and evaluator
+- [x] 11. Benchmarks and evaluator
   - [x] 11.1 Implement task generators with versioned seeds
     - Logic/mathematics, Python function or bug fix, constrained planning, and the synthetic cloud-diagnosis extension; structural deduplication; manifests in `benchmarks/manifests/`
     - _Requirements: 12.1, 12.2, 12.3_
-  - [-] 11.2 Implement splits and the FreezeGate
+  - [x] 11.2 Implement splits and the FreezeGate
     - Deterministic disjoint search, validation and test splits; block test evaluation until `freeze.json` exists; selection uses validation only
     - _Requirements: 12.2, 12.3, 12.9, 12.10_
-  - [-] 11.3 Implement the independent Evaluator
+  - [x] 11.3 Implement the independent Evaluator
     - Deterministic domain scorers, subprocess sandbox for Python code (no secrets, no network, CPU/memory/time/process limits), hidden tests loaded from the secure directory, planning feasibility before objective, optional labeled LLM judge for secondary metrics only
     - _Requirements: 12.4, 12.5, 12.6, 12.7, 12.8_
   - [ ]* 11.4 Write property test for split reproducibility and disjointness
@@ -215,13 +215,13 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Validates: Requirements 16.3, 16.4**
 
 - [ ] 13. Search engine
-  - [~] 13.1 Implement mutation operators and deterministic repair
+  - [x] 13.1 Implement mutation operators and deterministic repair
     - Add/remove node and edge, change role, change policy, redistribute credits, change threshold or depth; repair by documented rules or reject
     - _Requirements: 13.1, 13.3, 13.4_
-  - [~] 13.2 Implement random and evolutionary search
+  - [-] 13.2 Implement random and evolutionary search
     - Shared global ceiling, seeded RNG, hash deduplication, rejection logging, proposal cap, lineage recording, search cost accounting
     - _Requirements: 13.2, 13.5, 13.6, 13.10, 13.11_
-  - [~] 13.3 Implement ranking, Pareto archive and shortlist and final selection rules
+  - [x] 13.3 Implement ranking, Pareto archive and shortlist and final selection rules
     - Ordering by success, mean cost, p95, simplicity, hash; exclude violations and incompatible measurements; write rules to `freeze.json` before test access
     - _Requirements: 13.7, 13.8, 13.9, 13.11_
   - [x] 13.4 Implement the meta-designer JSON Patch validator
@@ -246,17 +246,17 @@ Implementation language: Python 3.11+. The plan builds the offline mock core fir
     - **Property 30: Ranking order and Pareto archive**
     - **Validates: Requirements 13.7, 13.8, 13.9**
 
-- [ ] 14. Real adapters (scoped to the audit)
+- [x] 14. Real adapters (scoped to the audit)
   - [x] 14.1 Implement CaoRuntime for verified capabilities only
     - Launch, wait via the reliable result channel, cancel, reconcile, events and usage mapping according to `docs/integration-audit.md`; unverified capabilities raise explicit refusals; no endpoint is assumed
     - _Requirements: 1.6, 1.10, 5.1, 5.6, 5.9_
   - [x] 14.2 Implement AapRuntime for verified capabilities only
     - AAP launch path when verified, governance and telemetry services, same session id followed through; no second CAO session
     - _Requirements: 1.6, 1.9, 5.1, 10.1, 10.2_
-  - [-] 14.3 Add contract tests from redacted real fixtures
+  - [x] 14.3 Add contract tests from redacted real fixtures
     - Launch, message, result, cancel and missing usage fixtures taken from audited schemas
     - _Requirements: 5.6, 5.9, 17.1_
-  - [~] 14.4 Add opt-in integration tests (`CAS_REAL_TESTS=1`)
+  - [x] 14.4 Add opt-in integration tests (`CAS_REAL_TESTS=1`)
     - Two roles with versioned skills, result retrieval, session termination, connection error, timeout, cleanup and permissions; mark AC03 BLOCKED if upstream is inaccessible
     - _Requirements: 17.3, 17.7_
 

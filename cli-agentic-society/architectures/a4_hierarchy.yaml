@@ -1,0 +1,38 @@
+schema_version: 1
+id: a4_hierarchy
+version: "1"
+family: A4
+description: Supervisor splits the task into subtasks for a bounded catalogue of specialists, then an aggregator recomposes.
+model_ref: mock-small
+entrypoints: [supervisor]
+outputs: [aggregator]
+limits:
+  max_nodes: 5
+  max_steps: 5
+  max_revision_rounds: 0
+  total_tokens: 20000
+  max_llm_calls: 5
+  timeout_ms: 300000
+  max_parallel_agents: 3
+memory:
+  kind: session
+  scope: task_run
+nodes:
+  - {id: supervisor, kind: agent, role: planner, skills: [planner]}
+  - {id: specialist_solver, kind: agent, role: solver, skills: [solver]}
+  - {id: specialist_explorer, kind: agent, role: explorer, skills: [explorer]}
+  - {id: specialist_verifier, kind: agent, role: verifier, skills: [verifier]}
+  - {id: aggregator, kind: agent, role: aggregator, skills: [aggregator]}
+edges:
+  - {id: sup_solver, from: supervisor, to: specialist_solver, message_type: plan}
+  - {id: sup_explorer, from: supervisor, to: specialist_explorer, message_type: plan}
+  - {id: sup_verifier, from: supervisor, to: specialist_verifier, message_type: plan}
+  - {id: solver_agg, from: specialist_solver, to: aggregator, message_type: result}
+  - {id: explorer_agg, from: specialist_explorer, to: aggregator, message_type: result}
+  - {id: verifier_agg, from: specialist_verifier, to: aggregator, message_type: result}
+coordination:
+  kind: hierarchy
+  termination: output_ready
+  params:
+    specialists: [specialist_solver, specialist_explorer, specialist_verifier]
+    max_subtasks: 3

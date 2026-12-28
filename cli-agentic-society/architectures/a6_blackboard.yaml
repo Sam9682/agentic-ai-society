@@ -1,0 +1,51 @@
+schema_version: 1
+id: a6_blackboard
+version: "1"
+family: blackboard
+description: >-
+  Blackboard coordination. A planner posts a plan, two specialists read the board and post
+  partial results, and an aggregator reads the best-ranked items to produce the answer.
+  The board is private to one task run and one architecture.
+model_ref: default
+entrypoints: [plan]
+outputs: [aggregate]
+limits:
+  max_nodes: 12
+  max_steps: 24
+  max_revision_rounds: 0
+  total_tokens: 60000
+  max_llm_calls: 6
+  timeout_ms: 600000
+  max_parallel_agents: 2
+memory:
+  kind: blackboard
+  scope: task_run
+nodes:
+  - {id: plan, kind: agent, role: planner, skills: [planner], max_output_tokens: 4000}
+  - {id: post_plan, kind: memory, function: write, params: {key: plan, item_kind: plan, ttl_s: 3600}}
+  - {id: read_plan_a, kind: memory, function: read, params: {key: plan, item_kind: plan, limit: 3}}
+  - {id: read_plan_b, kind: memory, function: read, params: {key: plan, item_kind: plan, limit: 3}}
+  - {id: solve_a, kind: agent, role: solver, skills: [solver], max_output_tokens: 6000}
+  - {id: solve_b, kind: agent, role: explorer, skills: [explorer], max_output_tokens: 6000}
+  - {id: post_a, kind: memory, function: write, params: {key: result_a, item_kind: partial_result, ttl_s: 3600}}
+  - {id: post_b, kind: memory, function: write, params: {key: result_b, item_kind: partial_result, ttl_s: 3600}}
+  - {id: read_results, kind: memory, function: read, params: {key: results, item_kind: partial_result, limit: 2}}
+  - {id: aggregate, kind: agent, role: aggregator, skills: [aggregator], max_output_tokens: 6000}
+edges:
+  - {from: plan, to: post_plan, message_type: plan}
+  - {from: post_plan, to: read_plan_a, message_type: status}
+  - {from: post_plan, to: read_plan_b, message_type: status}
+  - {from: read_plan_a, to: solve_a, message_type: task}
+  - {from: read_plan_b, to: solve_b, message_type: task}
+  - {from: solve_a, to: post_a, message_type: result}
+  - {from: solve_b, to: post_b, message_type: result}
+  - {from: post_a, to: read_results, message_type: status}
+  - {from: post_b, to: read_results, message_type: status}
+  - {from: read_results, to: aggregate, message_type: result}
+coordination:
+  kind: blackboard
+  termination: output_ready
+  params:
+    default_ttl_s: 3600
+    max_items: 100
+    read_limit: 5

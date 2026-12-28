@@ -1,0 +1,39 @@
+schema_version: 1
+id: a7_market
+version: "1"
+family: A7
+description: >-
+  Market coordination. Bidders submit structured bids (request, estimated benefit, evidence).
+  Fictitious credits are allocated by public marginal value under per-bid and total caps,
+  then an aggregator recomposes the results. No real spending is triggered.
+model_ref: mock-small
+entrypoints: [bidder_1, bidder_2, bidder_3]
+outputs: [aggregator]
+limits:
+  max_nodes: 6
+  max_steps: 12
+  max_revision_rounds: 0
+  total_tokens: 40000
+  max_llm_calls: 5
+  timeout_ms: 600000
+  max_parallel_agents: 3
+memory:
+  kind: session
+  scope: task_run
+nodes:
+  - {id: bidder_1, kind: agent, role: solver, skills: [solver]}
+  - {id: bidder_2, kind: agent, role: explorer, skills: [explorer]}
+  - {id: bidder_3, kind: agent, role: verifier, skills: [verifier]}
+  - {id: aggregator, kind: agent, role: aggregator, skills: [aggregator]}
+edges:
+  - {id: b1_agg, from: bidder_1, to: aggregator, message_type: result}
+  - {id: b2_agg, from: bidder_2, to: aggregator, message_type: result}
+  - {id: b3_agg, from: bidder_3, to: aggregator, message_type: result}
+coordination:
+  kind: market
+  termination: output_ready
+  params:
+    pool: 30000
+    per_bid_cap: 12000
+    total_cap: 30000
+    min_marginal_value: 0.0

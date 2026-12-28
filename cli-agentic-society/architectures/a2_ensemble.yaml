@@ -1,0 +1,32 @@
+schema_version: 1
+id: a2_ensemble
+version: "0.1.0"
+family: ensemble
+description: Ensemble borne de N=3 solveurs independants agreges par un juge
+model_ref: baseline-model
+entrypoints: [solve_1, solve_2, solve_3]
+outputs: [final]
+limits:
+  max_nodes: 4
+  max_steps: 8
+  max_revision_rounds: 0
+  total_tokens: 10000
+  max_llm_calls: 6
+  timeout_ms: 120000
+  max_parallel_agents: 3
+memory:
+  kind: session
+  scope: task_run
+nodes:
+  - {id: solve_1, kind: agent, role: solver, skills: [solver], max_output_tokens: 1000}
+  - {id: solve_2, kind: agent, role: solver, skills: [solver], max_output_tokens: 1000}
+  - {id: solve_3, kind: agent, role: solver, skills: [solver], max_output_tokens: 1000}
+  - {id: final, kind: agent, role: aggregator, skills: [aggregator], max_output_tokens: 600}
+edges:
+  - {from: solve_1, to: final, event: completed, message_type: result}
+  - {from: solve_2, to: final, event: completed, message_type: result}
+  - {from: solve_3, to: final, event: completed, message_type: result}
+coordination:
+  kind: ensemble
+  termination: output_ready
+  params: {n: 3}

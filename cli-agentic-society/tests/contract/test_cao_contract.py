@@ -120,7 +120,7 @@ def test_cancel_sequence_from_fixtures() -> None:
             return await super().request(method, path, params)
 
     tr = Gone("launch_request.json", "terminals_list.json", "cancel_exit.json",
-              "cancel_delete.json", "terminals_gone.json")
+              "cancel_delete.json")  # terminals_gone is served explicitly after DELETE
     rt = runtime(tr)
     h = run(rt.launch(request()))
     run(rt.cancel(h, "stop"))
@@ -128,6 +128,27 @@ def test_cancel_sequence_from_fixtures() -> None:
     assert seq.index(("POST", "/terminals/{id}/exit")) < seq.index(("DELETE", "/sessions/{name}"))
     state = run(rt.reconcile(h))
     assert not state.exists and state.status == "cancelled"
+
+
+def test_message_is_refused_without_calling_cao() -> None:
+    """The audit has no terminal-input schema: send must refuse, not guess an endpoint."""
+    from datetime import UTC, datetime
+
+    from cli_agentic_society.domain.runtime import AgentMessage
+
+    tr = ReplayTransport("launch_request.json")
+    rt = runtime(tr)
+    h = run(rt.launch(request()))
+    n_calls = len(tr.calls)
+    msg = AgentMessage(
+        message_id="m1", sender="a1", recipient="a2", run_id="r", edge_id="e", sequence=0,
+        type="note", payload={}, created_at=datetime.now(UTC), size_bytes=2,
+        payload_hash="sha256:" + "0" * 64,
+    )
+    with pytest.raises(cao.CapabilityRefused) as exc:
+        run(rt.send(h, msg))
+    assert exc.value.capability == "controlled_messaging"
+    assert len(tr.calls) == n_calls
 
 
 def test_fixtures_contain_no_secrets() -> None:

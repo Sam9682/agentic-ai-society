@@ -1,0 +1,36 @@
+schema_version: 1
+id: a8_recursive
+version: "1"
+family: A8
+description: Recursive decomposition. A decomposer splits the task, workers solve or re-decompose within global node, depth and width bounds, and an aggregator recomposes the results.
+model_ref: mock-small
+entrypoints: [decomposer]
+outputs: [aggregator]
+limits:
+  max_nodes: 6
+  max_steps: 12
+  max_revision_rounds: 0
+  total_tokens: 30000
+  max_llm_calls: 12
+  timeout_ms: 300000
+  max_parallel_agents: 2
+memory:
+  kind: session
+  scope: task_run
+nodes:
+  - {id: decomposer, kind: agent, role: planner, skills: [planner]}
+  - {id: worker_a, kind: agent, role: solver, skills: [solver]}
+  - {id: worker_b, kind: agent, role: solver, skills: [solver]}
+  - {id: aggregator, kind: agent, role: aggregator, skills: [aggregator]}
+edges:
+  - {id: dec_a, from: decomposer, to: worker_a, message_type: plan}
+  - {id: dec_b, from: decomposer, to: worker_b, message_type: plan}
+  - {id: a_agg, from: worker_a, to: aggregator, message_type: result}
+  - {id: b_agg, from: worker_b, to: aggregator, message_type: result}
+coordination:
+  kind: recursive
+  termination: output_ready
+  params:
+    max_depth: 2
+    max_width: 2
+    max_executed_nodes: 6

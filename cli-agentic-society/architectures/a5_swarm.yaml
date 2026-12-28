@@ -1,0 +1,41 @@
+id: a5_swarm
+version: "1"
+family: A5
+description: Stigmergy swarm. Explorers deposit trails, credits follow public-signal pheromones.
+model_ref: mock-small
+entrypoints: [explore_1, explore_2, explore_3]
+outputs: [final]
+limits:
+  max_nodes: 8
+  max_steps: 24
+  max_revision_rounds: 1
+  total_tokens: 60000
+  max_llm_calls: 12
+  timeout_ms: 600000
+  max_parallel_agents: 3
+memory:
+  kind: shared_trails
+  scope: task_run
+nodes:
+  - {id: explore_1, kind: agent, role: explorer, skills: [explorer]}
+  - {id: explore_2, kind: agent, role: explorer, skills: [explorer]}
+  - {id: explore_3, kind: agent, role: explorer, skills: [explorer]}
+  - {id: trace, kind: agent, role: pheromone, skills: [pheromone]}
+  - {id: final, kind: agent, role: aggregator, skills: [aggregator]}
+edges:
+  - {from: explore_1, to: trace, message_type: result}
+  - {from: explore_2, to: trace, message_type: result}
+  - {from: explore_3, to: trace, message_type: result}
+  - {from: trace, to: final, message_type: result}
+coordination:
+  kind: stigmergy
+  termination: output_ready
+  params:
+    rho: 0.15
+    alpha: 1.0
+    epsilon: 0.1
+    max_strength: 1.0
+    per_trail_cap: 20000
+    explore_share: 0.1
+    prune_threshold: 0.0
+    ablation: none
