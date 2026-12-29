@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from cli_agentic_society.cli import app
@@ -32,6 +33,21 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_doctor_mock_from_workspace(workspace: Path) -> None:
     res = runner.invoke(app, ["doctor", "--runtime", "mock"])
     assert res.exit_code == 0, res.output
+
+
+def test_skills_list_from_workspace(workspace: Path) -> None:
+    res = runner.invoke(app, ["skills", "list"])
+    assert res.exit_code == 0, res.output
+    assert len([d for d in (workspace / "skills").iterdir() if d.is_dir()]) == 8
+    for name in ("solver", "planner", "critic", "aggregator"):
+        assert name in res.output
+    assert len([ln for ln in res.output.splitlines() if ln.strip()]) >= 8
+
+
+def test_workspace_config_uses_workspace_dirs(workspace: Path) -> None:
+    cfg = yaml.safe_load((workspace / "config/local.yaml").read_text(encoding="utf-8"))
+    assert cfg["store"]["skills_dir"] == "skills"
+    assert cfg["store"]["schemas_dir"] == "schemas"
 
 
 def test_smoke_experiment_from_workspace(workspace: Path) -> None:

@@ -184,11 +184,19 @@ def _require_experiment(store: Store, experiment_id: str) -> sqlite3.Row:
 
 
 # ---- init --------------------------------------------------------------------------------
-_ARCH_LINE = "  # architectures_dir: architectures\n"
-_ARCH_ACTIVE = (
-    "  # Workspace copy created by `cas init`. Relative paths are relative to the cwd,\n"
-    "  # so run cas from this directory. Remove this line to use the packaged architectures.\n"
+_DIRS_BLOCK = (
+    "  # architectures_dir, skills_dir and schemas_dir default to the packaged data.\n"
+    "  # Uncomment to use your own copies (relative paths are relative to the cwd):\n"
+    "  # architectures_dir: architectures\n"
+    "  # skills_dir: skills\n"
+    "  # schemas_dir: schemas\n"
+)
+_DIRS_ACTIVE = (
+    "  # Workspace copies created by `cas init`. Relative paths are relative to the cwd,\n"
+    "  # so run cas from this directory. Remove a line to use the packaged data instead.\n"
     "  architectures_dir: architectures\n"
+    "  skills_dir: skills\n"
+    "  schemas_dir: schemas\n"
 )
 _COPY_IGNORE = shutil.ignore_patterns(".gitkeep", "__pycache__", "*.pyc")
 
@@ -197,16 +205,16 @@ _COPY_IGNORE = shutil.ignore_patterns(".gitkeep", "__pycache__", "*.pyc")
 def init(
     directory: Annotated[Path, typer.Argument(help="Workspace directory to create.")],
 ) -> None:
-    """Create a workspace with the default experiments, architectures and example config.
+    """Create a workspace with the default experiments, architectures, skills, schemas and config.
 
-    Skills and schemas stay in the package. Refuses an existing non-empty directory.
+    Refuses an existing non-empty directory.
     """
     if directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
         _fail(f"{directory} exists and is not an empty directory", ExitCode.INVALID_CONFIG)
     created: list[str] = []
     try:
         directory.mkdir(parents=True, exist_ok=True)
-        for name in ("experiments", "architectures"):
+        for name in ("experiments", "architectures", "skills", "schemas"):
             shutil.copytree(data_path(name), directory / name, ignore=_COPY_IGNORE)
             created.append(f"{name}/")
         shutil.copytree(
@@ -221,10 +229,10 @@ def init(
         )
         created.append("config/policies/")
         example = (config_src / "local.example.yaml").read_text(encoding="utf-8")
-        if _ARCH_LINE not in example:
-            raise OSError("packaged example config lacks the architectures_dir line")
+        if _DIRS_BLOCK not in example:
+            raise OSError("packaged example config lacks the architectures/skills/schemas lines")
         (directory / "config" / "local.example.yaml").write_text(
-            example.replace(_ARCH_LINE, _ARCH_ACTIVE, 1), encoding="utf-8"
+            example.replace(_DIRS_BLOCK, _DIRS_ACTIVE, 1), encoding="utf-8"
         )
         created.append("config/local.example.yaml")
     except OSError as exc:

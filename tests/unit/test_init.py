@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from cli_agentic_society.cli import app
@@ -26,9 +27,14 @@ def test_init_creates_expected_tree(tmp_path: Path) -> None:
         "config/local.example.yaml",
     ):
         assert (target / rel).is_file(), rel
-    assert "architectures_dir: architectures" in (
-        target / "config/local.example.yaml"
-    ).read_text(encoding="utf-8")
+    assert (target / "skills/solver/SKILL.md").is_file()
+    assert any((target / "schemas").glob("*.json"))
+    text = (target / "config/local.example.yaml").read_text(encoding="utf-8")
+    cfg = yaml.safe_load(text)
+    assert cfg["store"]["architectures_dir"] == "architectures"
+    assert cfg["store"]["skills_dir"] == "skills"
+    assert cfg["store"]["schemas_dir"] == "schemas"
+    assert "skills/" in res.output and "schemas/" in res.output
 
 
 def test_init_copies_no_runs_env_or_local_config(tmp_path: Path) -> None:
@@ -38,14 +44,26 @@ def test_init_copies_no_runs_env_or_local_config(tmp_path: Path) -> None:
     assert "runs" not in names
     assert ".env" not in names
     assert "local.yaml" not in names
-    assert not (target / "skills").exists()
-    assert not (target / "schemas").exists()
+    assert (target / "skills").is_dir()
+    assert (target / "schemas").is_dir()
 
 
 def test_init_accepts_existing_empty_dir(tmp_path: Path) -> None:
     target = tmp_path / "empty"
     target.mkdir()
     assert runner.invoke(app, ["init", str(target)]).exit_code == 0
+
+
+def test_init_dot_in_empty_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    res = runner.invoke(app, ["init", "."])
+    assert res.exit_code == 0, res.output
+    assert (tmp_path / "skills").is_dir()
+    assert (tmp_path / "schemas").is_dir()
+    cfg = yaml.safe_load((tmp_path / "config/local.example.yaml").read_text(encoding="utf-8"))
+    assert cfg["store"]["skills_dir"] == "skills"
+    # A second init in the now non-empty cwd is refused.
+    assert runner.invoke(app, ["init", "."]).exit_code == 2
 
 
 def test_init_refuses_non_empty_dir(tmp_path: Path) -> None:

@@ -30,10 +30,11 @@ cas doctor --runtime mock
 ```
 
 Run every `cas` command from the workspace directory. `experiments/`, `runs/` and
-`config/local.yaml` are yours: edit or delete them freely. Skills, schemas and the integration
-audit ship inside the package (`src/cli_agentic_society/data/`) and are not copied. `cas init`
-copies `experiments/`, `architectures/`, `benchmarks/manifests/`, `config/policies/` and
-`config/local.example.yaml`.
+`config/local.yaml` are yours: edit or delete them freely. `cas init` copies `experiments/`,
+`architectures/`, `skills/`, `schemas/`, `benchmarks/manifests/`, `config/policies/` and
+`config/local.example.yaml`, whose `architectures_dir`, `skills_dir` and `schemas_dir` point at
+the workspace copies. `cas init .` works in an empty current directory. The integration audit
+stays inside the package (`src/cli_agentic_society/data/`).
 
 For development, clone the repository and use the locked versions:
 
@@ -244,7 +245,7 @@ not present them as measured.
 ## Run the mock smoke experiment
 
 No network and no API keys are needed. Run the commands from your workspace directory (see
-Install; `cas init <dir>` creates `experiments/` and `config/`). Every command below was run in a
+Install; `cas init <dir>` creates `experiments/`, `skills/`, `schemas/` and `config/`). Every command below was run in a
 clean copy and exited 0 unless noted.
 
 ```bash
@@ -285,7 +286,7 @@ store:
   runs_dir: runs
   db_path: runs/cas.sqlite
   # architectures_dir, skills_dir and schemas_dir default to the packaged data;
-  # set them only to use your own copies
+  # `cas init` sets them to the workspace copies (architectures, skills, schemas)
   hidden_tests_dir: ~/.cas/hidden_tests
   retention_days: 30
 upstream_paths:
@@ -344,8 +345,8 @@ All paths are relative to the working directory unless absolute.
 | `runs_dir` | `runs` | Plans, artifacts, reports and exports. Git-ignored. |
 | `db_path` | `runs/cas.sqlite` | SQLite store (WAL mode). |
 | `architectures_dir` | packaged `data/architectures` | A0 to A8 manifests. `cas init` also copies them to `architectures/`, and its example config points there. |
-| `skills_dir` | packaged `data/skills` | `SKILL.md` folders. |
-| `schemas_dir` | packaged `data/schemas` | JSON schemas used for validation. |
+| `skills_dir` | packaged `data/skills` | `SKILL.md` folders. `cas init` also copies them to `skills/`, and its example config points there. |
+| `schemas_dir` | packaged `data/schemas` | JSON schemas used for validation. `cas init` also copies them to `schemas/`, and its example config points there. |
 | `hidden_tests_dir` | `~/.cas/hidden_tests` | Hidden tests. Keep it outside `runs_dir`, outside Git and never mounted in agent volumes. |
 | `retention_days` | `null` | Age in days after which `cas experiment cleanup --apply` deletes artifacts of finished experiments. Must be > 0. `null` keeps everything. |
 
@@ -411,7 +412,7 @@ search/               mutation, meta-patch, ranking, engine (library only, no CL
 
 Packaged data lives in `src/cli_agentic_society/data/{skills,architectures,schemas,benchmarks,experiments,config}`
 and `data/integration-audit.yaml`. Architectures are YAML files (packaged default, or the
-`architectures/` copy made by `cas init`), validated against the skill registry and the
+`architectures/` copy made by `cas init`; skills and schemas likewise), validated against the skill registry and the
 graph rules (`cas architectures validate`) before any run. Benchmarks live in `benchmarks/`; hidden tests stay outside agent volumes
 and outside Git.
 
