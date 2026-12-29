@@ -5,166 +5,32 @@ hierarchy, swarm, blackboard, market, recursive; A0 to A8) under equal budgets. 
 graph to run; CAO orchestrates agent sessions; AAP provides platform services. CAS owns
 architecture search, the experimental protocol, cognitive policies, instrumentation and reporting.
 
-## Status (exact)
-
-- **Works offline, in mock mode:** manifests and skills validation, benchmark generation, run
-  planning, the mock experiment run, status, report, export, cancel, resume, cleanup.
-  All data produced in mock mode is fictitious and labeled as such.
-- **Guided launch:** `cas experiment launch <manifest>` is an interactive command that walks through
-  prerequisites, config, environment, preflight, plan and a confirmed run. It reuses `doctor`,
-  `experiment plan` and `experiment run`, and a real run still needs the typed plan hash.
-- **Real mode is wired to CAO but has not been run against a live server.** `cas experiment run
-  --runtime real` builds a `CaoRuntime` from the `cao:` config section and the `CAO_BASE_URL` /
-  `CAO_API_TOKEN` environment variables (`runtime/factory.py`). It is covered by unit and contract
-  tests only. AAP is not used to launch sessions (audit: no launch path). In the current audit
-  (Gate G0 = PARTIAL, see `docs/integration-audit.md`), strict mode blocks the plan because CAO cannot
-  enforce token limits or tool policy; use the observational policy. See "Run for real" below.
-- **`cas experiment run` does not run search or validation phases.** It executes the phases
-  of a manifest as plain run phases. The search engine (`src/cli_agentic_society/search/`) is
-  implemented and unit-tested as a library, but no CLI command starts it. `cas search status`
-  only reads candidate counts already in the store.
-- **The 5,175-run pilot (`experiments/cas_pilot.yaml`) has not been executed.** Only the 3-task
-  smoke manifest was run, in mock mode. No result in this repository supports a claim about the
-  relative performance of the architectures.
-- Real-backend integration tests (`tests/integration`) are opt-in (`CAS_REAL_TESTS=1`) and have not
-  been run. Acceptance status per criterion is in `docs/acceptance-report.md`
-  (AC03 and AC08 are BLOCKED).
-
 ## Install
 
 CAS is installed with [uv](https://docs.astral.sh/uv/). It requires Python 3.11 or later. If no
 suitable interpreter is found, uv downloads and provisions one.
 
+Install the tool:
+
 ```bash
-uv sync                  # creates .venv, installs CAS and its locked runtime dependencies
-uv sync --extra dev      # also installs ruff, mypy, pytest and hypothesis
-uv run cas --help        # run cas inside the project environment
-uv tool install .        # or install the cas command on your PATH
+uv tool install git+https://github.com/Sam9682/agentic-ai-society.git
+cas --help
+```
+
+This puts the `cas` command on your PATH. Dependency versions are resolved fresh, not taken from
+`uv.lock`. To pin a branch or tag, append `@<ref>` to the URL.
+
+For development, clone the repository and use the locked versions:
+
+```bash
+git clone https://github.com/Sam9682/agentic-ai-society.git
+cd agentic-ai-society
+uv sync --locked --extra dev   # creates .venv with locked runtime and dev dependencies
+uv run cas --help              # run cas inside the project environment
 ```
 
 `uv.lock` is the authoritative source of pinned versions. `requirements.lock` is kept as a
 secondary file for pip users only and may lag behind `uv.lock`.
-
-## Run the mock smoke experiment
-
-No network and no API keys are needed. Every command below was run in a clean copy and exited 0
-unless noted.
-
-```bash
-cp config/local.example.yaml config/local.yaml     # git-ignored; runtime: mock is explicit
-cas doctor                                          # offline preflight; ends with "doctor: ok"
-cas architectures validate                          # 9 manifests A0 to A8, each with a hash
-cas skills list
-cas benchmark build --out /tmp/dataset.yaml         # 60 tasks, deterministic, no hidden answers
-cas experiment plan experiments/smoke.yaml         # writes runs/<name>/plan.json, runs nothing
-cas experiment run experiments/smoke.yaml          # prints "experiment: exp_<id> (completed)"
-cas experiment status exp_<id>
-cas experiment report exp_<id>                     # report.json, CSV files, dashboard.html
-cas experiment export exp_<id>                     # JSONL, CSV, manifest.json, lineage.json
-cas search status exp_<id>                         # empty candidate list: no search was run
-```
-
-Observed result of the smoke run: 6/6 runs completed, 2250 tokens consumed (mock), and
-"0/6 evaluated runs succeeded". The mock runtime does not solve tasks, so this score carries no
-meaning. Reports carry the banner `FICTITIOUS DATA: mock runtime results, not real measurements`.
-
-## Configuration reference (`config/local.yaml`)
-
-`config/local.yaml` is git-ignored. Start from `config/local.example.yaml` (mock) or
-`config/local.example2.yaml` (real, with CAO profiles). The file is parsed with `yaml.safe_load`
-and validated strictly: an unknown key is an error (exit code 2). Never put secrets or URLs in it.
-
-```yaml
-schema_version: 1
-runtime: mock
-policy: policies/observational.yaml
-default_model: mock-small
-models:
-  mock-small:
-    backend: mock
-    name: mock-small
-    parameters: {temperature: 0.0}
-store:
-  runs_dir: runs
-  db_path: runs/cas.sqlite
-  architectures_dir: architectures
-  skills_dir: skills
-  schemas_dir: schemas
-  hidden_tests_dir: ~/.cas/hidden_tests
-  retention_days: 30
-upstream_paths:
-  cao: ../cli-agent-orchestrator
-  aap: ../agentic-ai-plateform
-cao:
-  provider: kiro_cli
-  profiles: {solver: cas-solver, critic: cas-critic}
-  working_directory: /tmp/cas-sessions
-  poll_interval_s: 1.0
-  request_timeout_s: 30.0
-```
-
-### Top-level keys
-
-| Key | Required | Default | Meaning |
-|---|---|---|---|
-| `schema_version` | no | `1` | Config format version. Only `1` is accepted. |
-| `runtime` | yes (file or `--runtime`) | none | `mock` or `real`. No default and no fallback: the `--runtime` flag overrides the file value. `mock` produces fictitious data; `real` launches CAO sessions and spends budget. |
-| `policy` | yes | none | Security and budget policy. Either a path to a policy file (relative to the config file, for example `policies/observational.yaml`) or an inline mapping with the fields below. |
-| `default_model` | no | `null` | Key of an entry in `models`, used when an agent does not name a model. If set, it must exist in `models`, otherwise the load fails. |
-| `models` | no | `{}` | Model catalog: map of `model_ref` to a model entry. Architectures and manifests refer to these keys. |
-| `store` | no | see below | Local paths used by CAS. |
-| `upstream_paths` | no | `{}` | Map of name (`cao`, `aap`) to a local clone path, used only by the integration audit (`cas doctor`). CAS never modifies these projects. |
-| `cao` | real runtime only | `null` | Non-secret CAO settings. Required with `--runtime real`. |
-
-### `policy` (file or inline)
-
-| Field | Default | Meaning |
-|---|---|---|
-| `name` | required | Label of the policy. |
-| `mode` | `strict` | `strict` refuses to run unless the backend can enforce the limits listed in `required_capabilities`. `observational` runs without that guarantee and only records. With the current CAO audit (G0 = PARTIAL), `strict` blocks the plan. |
-| `required_capabilities` | `[]` | Backend capabilities that must be verified in strict mode (`enforced_token_limit`, `enforced_tool_policy` in `strict.yaml`). |
-| `allowed_tools` | `[]` | Tools agents may use. Empty means none are granted. |
-| `max_total_tokens` | required, > 0 | Token ceiling for the whole run, used for the budget and the plan. |
-| `max_parallel_agents` | `1` | Maximum number of agents running at the same time. Must be > 0. |
-| `forbid_network` | `true` | Agents may not use the network. |
-
-Shipped policies: `config/policies/strict.yaml` and `config/policies/observational.yaml` (both
-100000 tokens, 4 parallel agents, network forbidden).
-
-### `models.<model_ref>`
-
-| Field | Required | Meaning |
-|---|---|---|
-| `backend` | yes | Backend that serves the model (`mock` in the examples, `cao` or `aap`). |
-| `name` | yes | Model name sent to the backend. With CAO the model is requested at launch and CAO reports whether it was honored. |
-| `parameters` | no | Free-form mapping, for example `temperature`. Sampling parameters are not settable through CAO. |
-
-### `store`
-
-All paths are relative to the working directory unless absolute.
-
-| Field | Default | Meaning |
-|---|---|---|
-| `runs_dir` | `runs` | Plans, artifacts, reports and exports. Git-ignored. |
-| `db_path` | `runs/cas.sqlite` | SQLite store (WAL mode). |
-| `architectures_dir` | `architectures` | A0 to A8 manifests. |
-| `skills_dir` | `skills` | `SKILL.md` folders. |
-| `schemas_dir` | `schemas` | JSON schemas used for validation. |
-| `hidden_tests_dir` | `~/.cas/hidden_tests` | Hidden tests. Keep it outside `runs_dir`, outside Git and never mounted in agent volumes. |
-| `retention_days` | `null` | Age in days after which `cas experiment cleanup --apply` deletes artifacts of finished experiments. Must be > 0. `null` keeps everything. |
-
-### `cao` (real runtime)
-
-The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) and `CAO_API_TOKEN`
-(optional) in the environment.
-
-| Field | Required | Default | Meaning |
-|---|---|---|---|
-| `provider` | yes | none | Provider name known to CAO. |
-| `profiles` | yes, at least one | none | Map of CAS skill name to the profile already installed in CAO. Every skill used by your architectures needs an entry, otherwise the launch is refused. CAS does not install profiles. |
-| `working_directory` | no | `null` | Working directory for agent sessions. |
-| `poll_interval_s` | no | `1.0` | Seconds between polls of CAO for session output. Must be > 0. |
-| `request_timeout_s` | no | `30.0` | Timeout in seconds for each HTTP request to CAO. Must be > 0. |
 
 ## Run for real (`--runtime real`)
 
@@ -329,6 +195,152 @@ not present them as measured.
 - To check the CAO adapter alone against your server, use the opt-in tests:
   `CAS_REAL_TESTS=1 CAS_CAO_URL=... CAS_CAO_PROVIDER=... uv run pytest -m integration` (see
   `tests/integration/test_real_cao.py` for the profile variables).
+
+## Status (exact)
+
+- **Works offline, in mock mode:** manifests and skills validation, benchmark generation, run
+  planning, the mock experiment run, status, report, export, cancel, resume, cleanup.
+  All data produced in mock mode is fictitious and labeled as such.
+- **Guided launch:** `cas experiment launch <manifest>` is an interactive command that walks through
+  prerequisites, config, environment, preflight, plan and a confirmed run. It reuses `doctor`,
+  `experiment plan` and `experiment run`, and a real run still needs the typed plan hash.
+- **Real mode is wired to CAO but has not been run against a live server.** `cas experiment run
+  --runtime real` builds a `CaoRuntime` from the `cao:` config section and the `CAO_BASE_URL` /
+  `CAO_API_TOKEN` environment variables (`runtime/factory.py`). It is covered by unit and contract
+  tests only. AAP is not used to launch sessions (audit: no launch path). In the current audit
+  (Gate G0 = PARTIAL, see `docs/integration-audit.md`), strict mode blocks the plan because CAO cannot
+  enforce token limits or tool policy; use the observational policy. See "Run for real" below.
+- **`cas experiment run` does not run search or validation phases.** It executes the phases
+  of a manifest as plain run phases. The search engine (`src/cli_agentic_society/search/`) is
+  implemented and unit-tested as a library, but no CLI command starts it. `cas search status`
+  only reads candidate counts already in the store.
+- **The 5,175-run pilot (`experiments/cas_pilot.yaml`) has not been executed.** Only the 3-task
+  smoke manifest was run, in mock mode. No result in this repository supports a claim about the
+  relative performance of the architectures.
+- Real-backend integration tests (`tests/integration`) are opt-in (`CAS_REAL_TESTS=1`) and have not
+  been run. Acceptance status per criterion is in `docs/acceptance-report.md`
+  (AC03 and AC08 are BLOCKED).
+
+## Run the mock smoke experiment
+
+No network and no API keys are needed. Every command below was run in a clean copy and exited 0
+unless noted.
+
+```bash
+cp config/local.example.yaml config/local.yaml     # git-ignored; runtime: mock is explicit
+cas doctor                                          # offline preflight; ends with "doctor: ok"
+cas architectures validate                          # 9 manifests A0 to A8, each with a hash
+cas skills list
+cas benchmark build --out /tmp/dataset.yaml         # 60 tasks, deterministic, no hidden answers
+cas experiment plan experiments/smoke.yaml         # writes runs/<name>/plan.json, runs nothing
+cas experiment run experiments/smoke.yaml          # prints "experiment: exp_<id> (completed)"
+cas experiment status exp_<id>
+cas experiment report exp_<id>                     # report.json, CSV files, dashboard.html
+cas experiment export exp_<id>                     # JSONL, CSV, manifest.json, lineage.json
+cas search status exp_<id>                         # empty candidate list: no search was run
+```
+
+Observed result of the smoke run: 6/6 runs completed, 2250 tokens consumed (mock), and
+"0/6 evaluated runs succeeded". The mock runtime does not solve tasks, so this score carries no
+meaning. Reports carry the banner `FICTITIOUS DATA: mock runtime results, not real measurements`.
+
+## Configuration reference (`config/local.yaml`)
+
+`config/local.yaml` is git-ignored. Start from `config/local.example.yaml` (mock) or
+`config/local.example2.yaml` (real, with CAO profiles). The file is parsed with `yaml.safe_load`
+and validated strictly: an unknown key is an error (exit code 2). Never put secrets or URLs in it.
+
+```yaml
+schema_version: 1
+runtime: mock
+policy: policies/observational.yaml
+default_model: mock-small
+models:
+  mock-small:
+    backend: mock
+    name: mock-small
+    parameters: {temperature: 0.0}
+store:
+  runs_dir: runs
+  db_path: runs/cas.sqlite
+  architectures_dir: architectures
+  skills_dir: skills
+  schemas_dir: schemas
+  hidden_tests_dir: ~/.cas/hidden_tests
+  retention_days: 30
+upstream_paths:
+  cao: ../cli-agent-orchestrator
+  aap: ../agentic-ai-plateform
+cao:
+  provider: kiro_cli
+  profiles: {solver: cas-solver, critic: cas-critic}
+  working_directory: /tmp/cas-sessions
+  poll_interval_s: 1.0
+  request_timeout_s: 30.0
+```
+
+### Top-level keys
+
+| Key | Required | Default | Meaning |
+|---|---|---|---|
+| `schema_version` | no | `1` | Config format version. Only `1` is accepted. |
+| `runtime` | yes (file or `--runtime`) | none | `mock` or `real`. No default and no fallback: the `--runtime` flag overrides the file value. `mock` produces fictitious data; `real` launches CAO sessions and spends budget. |
+| `policy` | yes | none | Security and budget policy. Either a path to a policy file (relative to the config file, for example `policies/observational.yaml`) or an inline mapping with the fields below. |
+| `default_model` | no | `null` | Key of an entry in `models`, used when an agent does not name a model. If set, it must exist in `models`, otherwise the load fails. |
+| `models` | no | `{}` | Model catalog: map of `model_ref` to a model entry. Architectures and manifests refer to these keys. |
+| `store` | no | see below | Local paths used by CAS. |
+| `upstream_paths` | no | `{}` | Map of name (`cao`, `aap`) to a local clone path, used only by the integration audit (`cas doctor`). CAS never modifies these projects. |
+| `cao` | real runtime only | `null` | Non-secret CAO settings. Required with `--runtime real`. |
+
+### `policy` (file or inline)
+
+| Field | Default | Meaning |
+|---|---|---|
+| `name` | required | Label of the policy. |
+| `mode` | `strict` | `strict` refuses to run unless the backend can enforce the limits listed in `required_capabilities`. `observational` runs without that guarantee and only records. With the current CAO audit (G0 = PARTIAL), `strict` blocks the plan. |
+| `required_capabilities` | `[]` | Backend capabilities that must be verified in strict mode (`enforced_token_limit`, `enforced_tool_policy` in `strict.yaml`). |
+| `allowed_tools` | `[]` | Tools agents may use. Empty means none are granted. |
+| `max_total_tokens` | required, > 0 | Token ceiling for the whole run, used for the budget and the plan. |
+| `max_parallel_agents` | `1` | Maximum number of agents running at the same time. Must be > 0. |
+| `forbid_network` | `true` | Agents may not use the network. |
+
+Shipped policies: `config/policies/strict.yaml` and `config/policies/observational.yaml` (both
+100000 tokens, 4 parallel agents, network forbidden).
+
+### `models.<model_ref>`
+
+| Field | Required | Meaning |
+|---|---|---|
+| `backend` | yes | Backend that serves the model (`mock` in the examples, `cao` or `aap`). |
+| `name` | yes | Model name sent to the backend. With CAO the model is requested at launch and CAO reports whether it was honored. |
+| `parameters` | no | Free-form mapping, for example `temperature`. Sampling parameters are not settable through CAO. |
+
+### `store`
+
+All paths are relative to the working directory unless absolute.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `runs_dir` | `runs` | Plans, artifacts, reports and exports. Git-ignored. |
+| `db_path` | `runs/cas.sqlite` | SQLite store (WAL mode). |
+| `architectures_dir` | `architectures` | A0 to A8 manifests. |
+| `skills_dir` | `skills` | `SKILL.md` folders. |
+| `schemas_dir` | `schemas` | JSON schemas used for validation. |
+| `hidden_tests_dir` | `~/.cas/hidden_tests` | Hidden tests. Keep it outside `runs_dir`, outside Git and never mounted in agent volumes. |
+| `retention_days` | `null` | Age in days after which `cas experiment cleanup --apply` deletes artifacts of finished experiments. Must be > 0. `null` keeps everything. |
+
+### `cao` (real runtime)
+
+The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) and `CAO_API_TOKEN`
+(optional) in the environment.
+
+| Field | Required | Default | Meaning |
+|---|---|---|---|
+| `provider` | yes | none | Provider name known to CAO. |
+| `profiles` | yes, at least one | none | Map of CAS skill name to the profile already installed in CAO. Every skill used by your architectures needs an entry, otherwise the launch is refused. CAS does not install profiles. |
+| `working_directory` | no | `null` | Working directory for agent sessions. |
+| `poll_interval_s` | no | `1.0` | Seconds between polls of CAO for session output. Must be > 0. |
+| `request_timeout_s` | no | `30.0` | Timeout in seconds for each HTTP request to CAO. Must be > 0. |
 
 ## Commands
 
