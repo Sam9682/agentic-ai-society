@@ -367,6 +367,7 @@ The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) an
 
 | Command | Purpose |
 |---|---|
+| `cas web [--host 127.0.0.1] [--port 8765] [--runtime mock\|real] [--allow-remote] [--open\|--no-open]` | Start the local web UI; prints a URL with a per-start token (`#token=...`); non-loopback host needs `--allow-remote` |
 | `cas doctor [--runtime mock\|real]` | Config, audit gate, backend selection, skills, architectures |
 | `cas skills list \| sync` | List or sync skills |
 | `cas skills show <name>` | Show one skill |

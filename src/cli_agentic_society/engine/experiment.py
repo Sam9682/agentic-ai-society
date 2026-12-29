@@ -596,7 +596,7 @@ class ExperimentManager:
                 if outcome.stop_reason:
                     error = {"stop_reason": outcome.stop_reason}
             except Exception as exc:  # run boundary: one failed run never stops the others
-                state, error = "failed", {"error": type(exc).__name__}
+                state, error = "failed", {"error": type(exc).__name__, "message": str(exc)[:500]}
             consumed += budget.used(Scope.TASK, "tokens", run_id=run_id)
             self._update_run(
                 run_id, state=state, finished_at=utc_now_iso(),

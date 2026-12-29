@@ -23,6 +23,7 @@ import shutil
 import sqlite3
 import sys
 from collections.abc import Callable
+from dataclasses import astuple
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
@@ -52,9 +53,28 @@ from cli_agentic_society.engine.recovery import (
     retention_candidates,
 )
 from cli_agentic_society.enums import ExitCode, RuntimeMode
+from cli_agentic_society.inspection import (
+    QueryError,
+    architecture_document,
+    architecture_rows,
+    build_catalog,
+    build_report,
+    experiment_limits,
+    experiment_status_data,
+    export_data,
+    load_registry,
+    open_store,
+    require_experiment,
+    run_doctor,
+    search_status_data,
+    stored_record,
+    validate_file,
+    validate_files,
+)
+from cli_agentic_society.inspection import resolve_config_path as _resolve_config_path
 from cli_agentic_society.registry.compile import CompileCollisionError, compile_skills
-from cli_agentic_society.registry.loader import ArchitectureLoadError, canonical_hash, load
-from cli_agentic_society.registry.skills import SkillLoadError, SkillRegistry
+from cli_agentic_society.registry.loader import ArchitectureLoadError, load
+from cli_agentic_society.registry.skills import SkillRegistry
 from cli_agentic_society.registry.validation import Catalog, validate
 from cli_agentic_society.runtime.audit import load_audit
 from cli_agentic_society.runtime.factory import build_runtime_factory
@@ -109,16 +129,14 @@ def _fail(message: str, code: ExitCode) -> NoReturn:
 
 
 def _config(path: Path, runtime: str | None = None) -> Config:
-    if path == DEFAULT_CONFIG and not path.exists():
-        if EXAMPLE_CONFIG.exists():
-            path = EXAMPLE_CONFIG
-        elif PACKAGED_EXAMPLE_CONFIG.exists():
-            path = PACKAGED_EXAMPLE_CONFIG
-        if path != DEFAULT_CONFIG and runtime is None:
-            ui.print_note(
-                f"{DEFAULT_CONFIG} not found, using the example config {path} "
-                "(runtime comes from that file; pass --runtime to choose explicitly)"
-            )
+    path, used_example = _resolve_config_path(
+        path, DEFAULT_CONFIG, EXAMPLE_CONFIG, PACKAGED_EXAMPLE_CONFIG
+    )
+    if used_example and runtime is None:
+        ui.print_note(
+            f"{DEFAULT_CONFIG} not found, using the example config {path} "
+            "(runtime comes from that file; pass --runtime to choose explicitly)"
+        )
     if runtime is not None and runtime not in {m.value for m in RuntimeMode}:
         _fail(f"unknown runtime {runtime!r} (use mock or real)", ExitCode.INVALID_CONFIG)
     try:
@@ -127,49 +145,37 @@ def _config(path: Path, runtime: str | None = None) -> Config:
         _fail(str(exc), ExitCode.INVALID_CONFIG)
 
 
+def _fail_query(exc: QueryError) -> NoReturn:
+    _fail(exc.message, exc.exit_code)
+
+
 def _registry(skills_dir: Path) -> SkillRegistry:
     try:
-        return SkillRegistry(skills_dir).load()
-    except SkillLoadError as exc:
-        _fail(str(exc), ExitCode.INVALID_CONFIG)
+        return load_registry(skills_dir)
+    except QueryError as exc:
+        _fail_query(exc)
 
 
 def _catalog(cfg: Config, registry: SkillRegistry) -> Catalog:
-    specs = registry.all()
-    return Catalog(
-        skills={s.name: [s] for s in specs},
-        roles=frozenset(r for s in specs for r in s.roles),
-        models=frozenset(cfg.models),
-        tools=frozenset(p for s in specs for p in s.permissions),
-        allowed_tools=frozenset(cfg.policy.allowed_tools),
-    )
+    return build_catalog(cfg, registry)
 
 
 def _experiment_limits(cfg: Config, arch: Architecture) -> Limits:
     """Ceilings from the policy. Fields the policy does not define use the candidate's value."""
-    data = arch.limits.model_dump()
-    data["total_tokens"] = cfg.policy.max_total_tokens
-    data["max_parallel_agents"] = cfg.policy.max_parallel_agents
-    return Limits.model_validate(data)
+    return experiment_limits(cfg, arch)
 
 
 def _validate_file(
     path: Path, cfg: Config, catalog: Catalog
 ) -> tuple[Architecture | None, list[str]]:
-    try:
-        arch = load(path)
-    except ArchitectureLoadError as exc:
-        return None, [str(exc)]
-    return arch, [str(e) for e in validate(arch, catalog, _experiment_limits(cfg, arch))]
+    return validate_file(path, cfg, catalog)
 
 
 def _open_store(cfg: Config) -> Store:
-    if not cfg.store.db_path.exists():
-        _fail(f"no database at {cfg.store.db_path}; nothing to read", ExitCode.INVALID_CONFIG)
     try:
-        return Store(cfg.store.db_path, cfg.store.runs_dir, cfg.store.hidden_tests_dir)
-    except Exception as exc:
-        _fail(f"cannot open store: {exc}", ExitCode.RUNTIME_ERROR)
+        return open_store(cfg)
+    except QueryError as exc:
+        _fail_query(exc)
 
 
 def _echo_json(data: Any) -> None:
@@ -177,10 +183,10 @@ def _echo_json(data: Any) -> None:
 
 
 def _require_experiment(store: Store, experiment_id: str) -> sqlite3.Row:
-    rows = store.query("SELECT * FROM experiments WHERE experiment_id = ?", (experiment_id,))
-    if not rows:
-        _fail(f"unknown experiment: {experiment_id}", ExitCode.INVALID_CONFIG)
-    return rows[0]
+    try:
+        return require_experiment(store, experiment_id)
+    except QueryError as exc:
+        _fail_query(exc)
 
 
 # ---- init --------------------------------------------------------------------------------
@@ -249,6 +255,60 @@ def init(
 # ---- doctor ------------------------------------------------------------------------------
 
 
+@app.command("web")
+def web(
+    host: Annotated[str, typer.Option("--host", help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", min=1, max=65535, help="Bind port.")] = 8765,
+    config: ConfigOpt = DEFAULT_CONFIG,
+    runtime: RuntimeOpt = None,
+    allow_remote: Annotated[
+        bool, typer.Option("--allow-remote", help="Allow a non-loopback --host.")
+    ] = False,
+    open_browser: Annotated[
+        bool | None,
+        typer.Option("--open/--no-open", help="Open the browser (default: only on a TTY)."),
+    ] = None,
+) -> None:
+    """Start the local web UI. The URL carries a per-start token."""
+    from cli_agentic_society.web import server
+    from cli_agentic_society.web.app import create_app
+    from cli_agentic_society.web.security import generate_token
+
+    remote = not server.is_loopback_host(host)
+    if remote and not allow_remote:
+        _fail(
+            f"--host {host} is not a loopback address; pass --allow-remote to accept this",
+            ExitCode.INVALID_CONFIG,
+        )
+    cfg = _config(config, runtime)
+    token = generate_token()
+    web_app = create_app(
+        config_path=config, workspace=Path.cwd(), runtime_override=runtime, token=token
+    )
+    url = server.build_url(host, port, token)
+    ui.print_kv(
+        "cas web",
+        [("url", url), ("runtime", str(cfg.runtime)), ("workspace", str(Path.cwd()))],
+    )
+    if runtime is None:
+        ui.print_note(f"runtime comes from the config: {cfg.runtime}")
+    if remote:
+        ui.print_note(
+            "--allow-remote: this server can start runs that spend budget and has no TLS; "
+            "anyone who can reach it and has the token can use it"
+        )
+    do_open = sys.stdout.isatty() if open_browser is None else open_browser
+    if do_open:
+        import webbrowser
+
+        webbrowser.open(url)
+    try:
+        server.serve(web_app, host, port)
+    except KeyboardInterrupt:
+        typer.echo("interrupted", err=True)
+        raise typer.Exit(int(ExitCode.INTERRUPTED)) from None
+
+
 @app.command("doctor")
 def doctor(
     config: ConfigOpt = DEFAULT_CONFIG,
@@ -291,6 +351,20 @@ def _doctor_line(
         rows.append((check, status, detail))
 
 
+def _plain_doctor_line(check: str, status: str, detail: str) -> str:
+    if check == "architectures":
+        return "architectures: checked"
+    if status == "problem":
+        return ""
+    if check == "config":
+        return f"config: ok ({detail})"
+    if check == "skills":
+        return f"skills: ok ({detail})"
+    if check == "note":
+        return f"note: {detail}"
+    return f"{check}: {detail}"
+
+
 def _doctor_checks(
     cfg: Config, audit_path: Path, rows: list[tuple[str, str, str]] | None = None
 ) -> list[str]:
@@ -298,43 +372,12 @@ def _doctor_checks(
 
     With ``rows`` (rich mode) the checks are appended as table rows; otherwise they are echoed.
     """
-    problems: list[str] = []
-    detail = f"runtime={cfg.runtime.value}, policy={cfg.policy.name}"
-    _doctor_line(rows, "config", "ok", detail, f"config: ok ({detail})")
-    try:
-        audit = load_audit(audit_path)
-    except ConfigError as exc:
-        _doctor_line(rows, "audit", "problem", str(exc), "")
-        _fail(str(exc), ExitCode.INVALID_CONFIG)
-    _doctor_line(rows, "audit", "ok", f"g0={audit.g0.value}", f"audit: g0={audit.g0.value}")
-    try:
-        selection = select_backend(cfg, audit)
-    except BackendSelectionError as exc:
-        _doctor_line(rows, "backend", "problem", str(exc), "")
-        _fail(str(exc), exc.exit_code)
-    backend = selection.launch_backend.value
-    _doctor_line(rows, "backend", "ok", backend, f"backend: {backend}")
-    for note in selection.notes:
-        _doctor_line(rows, "note", "", note, f"note: {note}")
-    try:
-        registry = SkillRegistry(cfg.store.skills_dir).load()
-        count = str(len(registry.names()))
-        _doctor_line(rows, "skills", "ok", count, f"skills: ok ({count})")
-    except SkillLoadError as exc:
-        problems.append(f"skills: {exc}")
-        _doctor_line(rows, "skills", "problem", str(exc), "")
-        registry = None
-    if registry is not None:
-        catalog = _catalog(cfg, registry)
-        found: list[str] = []
-        for path in sorted(cfg.store.architectures_dir.glob("*.yaml")):
-            arch, errs = _validate_file(path, cfg, catalog)
-            if arch is None or errs:
-                found.extend(f"{path.name}: {e}" for e in errs)
-        problems.extend(found)
-        status = "problem" if found else "ok"
-        _doctor_line(rows, "architectures", status, "checked", "architectures: checked")
-    return problems
+    outcome = run_doctor(cfg, audit_path)
+    for c in outcome.checks:
+        _doctor_line(rows, c.check, c.status, c.detail, _plain_doctor_line(*astuple(c)))
+    if outcome.fatal is not None:
+        _fail_query(outcome.fatal)
+    return outcome.problems
 
 
 # ---- skills ------------------------------------------------------------------------------
@@ -424,21 +467,20 @@ def architectures_validate(
     rich = ui.is_rich()
     rows: list[tuple[str, str, str]] = []
     details: list[str] = []
-    for path in files:
-        arch, errs = _validate_file(path, cfg, catalog)
-        if arch is None or errs:
+    for res in validate_files(cfg, catalog, list(files)):
+        if not res.ok:
             bad += 1
             if rich:
-                rows.append(("INVALID", str(path), ""))
-                details.extend(errs)
+                rows.append(("INVALID", str(res.path), ""))
+                details.extend(res.errors)
             else:
-                typer.echo(f"INVALID\t{path}")
-                for e in errs:
+                typer.echo(f"INVALID\t{res.path}")
+                for e in res.errors:
                     typer.echo(f"  {e}", err=True)
         elif rich:
-            rows.append(("OK", str(path), canonical_hash(arch)))
+            rows.append(("OK", str(res.path), str(res.hash)))
         else:
-            typer.echo(f"OK\t{path}\t{canonical_hash(arch)}")
+            typer.echo(f"OK\t{res.path}\t{res.hash}")
     if rich:
         ui.print_table(
             "Architecture validation",
@@ -463,20 +505,10 @@ def architectures_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
         typer.echo(f"no architecture files found in {cfg.store.architectures_dir}")
         return
     catalog = _catalog(cfg, _registry(cfg.store.skills_dir))
-    rows: list[tuple[str, str, str, str, str]] = []
-    for path in files:
-        arch, errs = _validate_file(path, cfg, catalog)
-        if arch is None:
-            status = "invalid: " + (errs[0].splitlines()[0] if errs else "load error")[:80]
-            rows.append((path.name, "-", "-", "-", status))
-            continue
-        if errs:
-            first = errs[0].splitlines()[0][:80]
-            extra = f" (+{len(errs) - 1} more)" if len(errs) > 1 else ""
-            status = f"invalid: {first}{extra}"
-        else:
-            status = "ok"
-        rows.append((path.name, arch.id, str(len(arch.nodes)), arch.coordination.kind, status))
+    rows = [
+        (r.file, r.name, r.nodes, r.coordination, r.status)
+        for r in architecture_rows(cfg, files, catalog)
+    ]
     ui.print_table(
         "Architectures",
         ["file", "name", "nodes", "coordination", "status"],
@@ -493,15 +525,10 @@ def architectures_show(
 ) -> None:
     """Print an architecture as canonical JSON with its hash."""
     try:
-        arch = load(path)
-    except ArchitectureLoadError as exc:
-        _fail(str(exc), ExitCode.INVALID_CONFIG)
-    _echo_json(
-        {
-            "hash": canonical_hash(arch),
-            "architecture": arch.model_dump(mode="json", by_alias=True),
-        }
-    )
+        document = architecture_document(path)
+    except QueryError as exc:
+        _fail_query(exc)
+    _echo_json(document)
 
 
 # ---- benchmark ---------------------------------------------------------------------------
@@ -1005,17 +1032,9 @@ def experiment_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
 
 def _stored_record(runs_dir: Path, experiment_id: str, manifest_json: str | None) -> dict[str, Any]:
     """The stored manifest/plan record: the snapshot file first, then the database column."""
-    path = runs_dir / experiment_id / "manifest.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        data = None
-    if not isinstance(data, dict):
-        try:
-            data = json.loads(manifest_json or "{}")
-        except ValueError:
-            data = {}
-    return data if isinstance(data, dict) else {}
+    return stored_record(runs_dir, experiment_id, manifest_json)
+
+
 def _show_value(value: Any) -> str:
     return "null" if value is None else str(value)
 
@@ -1245,11 +1264,12 @@ def experiment_status(
     """Show experiment state and run counts by state."""
     cfg = _config(config)
     with _open_store(cfg) as store:
-        exp = _require_experiment(store, experiment_id)
-        runs = store.query(
-            "SELECT state, COUNT(*) AS n FROM runs WHERE experiment_id = ? GROUP BY state",
-            (experiment_id,),
-        )
+        try:
+            data = experiment_status_data(store, experiment_id)
+        except QueryError as exc:
+            _fail_query(exc)
+        exp = data
+        runs = [{"state": k, "n": v} for k, v in data["runs"].items()]
         if ui.is_rich():
             ui.print_kv(
                 "Experiment status",
@@ -1257,7 +1277,7 @@ def experiment_status(
                     ("experiment", experiment_id),
                     ("state", exp["state"]),
                     ("runtime", exp["runtime_mode"]),
-                    ("fictitious", str(bool(exp["fictitious"])).lower()),
+                    ("fictitious", str(exp["fictitious"]).lower()),
                 ],
             )
             ui.print_table(
@@ -1268,15 +1288,7 @@ def experiment_status(
                 status_columns=["state"],
             )
             return
-        _echo_json(
-            {
-                "experiment_id": experiment_id,
-                "state": exp["state"],
-                "runtime_mode": exp["runtime_mode"],
-                "fictitious": bool(exp["fictitious"]),
-                "runs": {r["state"]: r["n"] for r in runs},
-            }
-        )
+        _echo_json(data)
 
 
 def _manager(cfg: Config, store: Store) -> ExperimentManager:
@@ -1414,15 +1426,10 @@ def experiment_report(
 
 def _write_report(cfg: Config, experiment_id: str, dest: Path | None) -> None:
     """Build and print the report; shared by `experiment report` and the guided run."""
-    from cli_agentic_society.reports import ReportBuilder, ReportError
-
-    target = dest or cfg.store.runs_dir / experiment_id / "report"
-    with _open_store(cfg) as store:
-        _require_experiment(store, experiment_id)
-        try:
-            out = ReportBuilder(store).build_and_write(target, [experiment_id])
-        except (ReportError, OSError) as exc:
-            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+    try:
+        out = build_report(cfg, experiment_id, dest)
+    except QueryError as exc:
+        _fail_query(exc)
     if out["report"].get("banner"):
         typer.echo(out["report"]["banner"])
     typer.echo(f"report: {out['json']}")
@@ -1437,16 +1444,11 @@ def experiment_export(
     config: ConfigOpt = DEFAULT_CONFIG,
 ) -> None:
     """Export JSONL, CSV, manifest.json and lineage.json."""
-    from cli_agentic_society.telemetry.export import ExportError, export_experiment
-
     cfg = _config(config)
-    target = dest or cfg.store.runs_dir / experiment_id / "export"
-    with _open_store(cfg) as store:
-        _require_experiment(store, experiment_id)
-        try:
-            result = export_experiment(store, experiment_id, target)
-        except (ExportError, OSError) as exc:
-            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+    try:
+        target, result = export_data(cfg, experiment_id, dest)
+    except QueryError as exc:
+        _fail_query(exc)
     typer.echo(f"exported to {target}: {', '.join(sorted(result))}")
 
 
@@ -1461,20 +1463,11 @@ def search_status(
     """Candidate counts by method and status for an experiment."""
     cfg = _config(config)
     with _open_store(cfg) as store:
-        _require_experiment(store, experiment_id)
-        rows = store.query(
-            "SELECT method, status, COUNT(*) AS n FROM search_candidates "
-            "WHERE experiment_id = ? GROUP BY method, status",
-            (experiment_id,),
-        )
-        _echo_json(
-            {
-                "experiment_id": experiment_id,
-                "candidates": [
-                    {"method": r["method"], "status": r["status"], "count": r["n"]} for r in rows
-                ],
-            }
-        )
+        try:
+            data = search_status_data(store, experiment_id)
+        except QueryError as exc:
+            _fail_query(exc)
+        _echo_json(data)
 
 
 if __name__ == "__main__":

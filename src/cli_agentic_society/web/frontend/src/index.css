@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+
+/* Semantic status colors (same palette as the CAO UI). Usage: text-cas-success, bg-cas-danger/10. */
+@theme {
+  --color-cas-success: #34d399;
+  --color-cas-info: #60a5fa;
+  --color-cas-accent: #c084fc;
+  --color-cas-warning: #fbbf24;
+  --color-cas-danger: #f87171;
+  --color-cas-neutral: #a3a3a3;
+}
+
+/* Tailwind v4 defaults borders to currentcolor; keep the v3 look. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+  *:focus-visible {
+    outline: 2px solid #059669;
+    outline-offset: 2px;
+  }
+}
+
+body {
+  background: #0f0f14;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
