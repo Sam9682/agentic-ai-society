@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.domain.runtime import (
     AgentHandle,
     AgentRequest,
@@ -123,7 +124,7 @@ def test_conforms_to_protocol():
 
 
 def test_real_audit_refuses_launch_and_never_touches_client():
-    audit = load_audit(ROOT / "docs" / "integration-audit.yaml")
+    audit = load_audit(AUDIT_PATH)
     client = FakeClient()
     rt = AapRuntime(audit, client)
     with pytest.raises(UnverifiedCapabilityError):

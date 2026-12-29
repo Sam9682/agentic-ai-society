@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -12,9 +10,10 @@ from cli_agentic_society.coordination.market import (
     MarketParams,
     MarketPolicy,
 )
+from cli_agentic_society.data import data_path
 from cli_agentic_society.registry.loader import load
 
-MANIFEST = Path(__file__).resolve().parents[2] / "architectures" / "a7_market.yaml"
+MANIFEST = data_path("architectures") / "a7_market.yaml"
 
 
 def test_manifest_loads() -> None:

@@ -20,6 +20,21 @@ cas --help
 This puts the `cas` command on your PATH. Dependency versions are resolved fresh, not taken from
 `uv.lock`. To pin a branch or tag, append `@<ref>` to the URL.
 
+Then create a workspace and check it:
+
+```bash
+cas init <dir>                                    # refuses an existing non-empty directory
+cd <dir>
+cp config/local.example.yaml config/local.yaml
+cas doctor --runtime mock
+```
+
+Run every `cas` command from the workspace directory. `experiments/`, `runs/` and
+`config/local.yaml` are yours: edit or delete them freely. Skills, schemas and the integration
+audit ship inside the package (`src/cli_agentic_society/data/`) and are not copied. `cas init`
+copies `experiments/`, `architectures/`, `benchmarks/manifests/`, `config/policies/` and
+`config/local.example.yaml`.
+
 For development, clone the repository and use the locked versions:
 
 ```bash
@@ -223,8 +238,9 @@ not present them as measured.
 
 ## Run the mock smoke experiment
 
-No network and no API keys are needed. Every command below was run in a clean copy and exited 0
-unless noted.
+No network and no API keys are needed. Run the commands from your workspace directory (see
+Install; `cas init <dir>` creates `experiments/` and `config/`). Every command below was run in a
+clean copy and exited 0 unless noted.
 
 ```bash
 cp config/local.example.yaml config/local.yaml     # git-ignored; runtime: mock is explicit
@@ -263,9 +279,8 @@ models:
 store:
   runs_dir: runs
   db_path: runs/cas.sqlite
-  architectures_dir: architectures
-  skills_dir: skills
-  schemas_dir: schemas
+  # architectures_dir, skills_dir and schemas_dir default to the packaged data;
+  # set them only to use your own copies
   hidden_tests_dir: ~/.cas/hidden_tests
   retention_days: 30
 upstream_paths:
@@ -323,9 +338,9 @@ All paths are relative to the working directory unless absolute.
 |---|---|---|
 | `runs_dir` | `runs` | Plans, artifacts, reports and exports. Git-ignored. |
 | `db_path` | `runs/cas.sqlite` | SQLite store (WAL mode). |
-| `architectures_dir` | `architectures` | A0 to A8 manifests. |
-| `skills_dir` | `skills` | `SKILL.md` folders. |
-| `schemas_dir` | `schemas` | JSON schemas used for validation. |
+| `architectures_dir` | packaged `data/architectures` | A0 to A8 manifests. `cas init` also copies them to `architectures/`, and its example config points there. |
+| `skills_dir` | packaged `data/skills` | `SKILL.md` folders. |
+| `schemas_dir` | packaged `data/schemas` | JSON schemas used for validation. |
 | `hidden_tests_dir` | `~/.cas/hidden_tests` | Hidden tests. Keep it outside `runs_dir`, outside Git and never mounted in agent volumes. |
 | `retention_days` | `null` | Age in days after which `cas experiment cleanup --apply` deletes artifacts of finished experiments. Must be > 0. `null` keeps everything. |
 
@@ -380,7 +395,9 @@ registry/ + domain/   manifests, skills, validation, typed models
 search/               mutation, meta-patch, ranking, engine (library only, no CLI entry)
 ```
 
-Architectures are YAML files in `architectures/`, validated against the skill registry and the
+Packaged data lives in `src/cli_agentic_society/data/{skills,architectures,schemas,benchmarks,experiments,config}`
+and `data/integration-audit.yaml`. Architectures are YAML files (packaged default, or the
+`architectures/` copy made by `cas init`), validated against the skill registry and the
 graph rules (`cas architectures validate`) before any run. Benchmarks live in `benchmarks/`; hidden tests stay outside agent volumes
 and outside Git.
 
@@ -414,6 +431,9 @@ and outside Git.
   `docs/integration-audit.md`); runtime behavior was not exercised.
 
 ## Develop
+
+Run from the repository root, which then acts as the workspace (its `experiments/`, `config/` and
+`runs/` are used).
 
 ```bash
 uv sync --extra dev

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from cli_agentic_society.data import data_path
 from cli_agentic_society.registry.skills import (
     REQUIRED_SKILLS,
     SkillLoadError,
@@ -14,7 +15,7 @@ from cli_agentic_society.registry.skills import (
     split_front_matter,
 )
 
-SKILLS_DIR = Path(__file__).resolve().parents[2] / "skills"
+SKILLS_DIR = data_path("skills")
 
 
 def _registry() -> SkillRegistry:

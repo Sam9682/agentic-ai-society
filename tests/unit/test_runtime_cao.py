@@ -1,12 +1,12 @@
 """Offline tests for CaoRuntime with a fake transport (Req 1.6, 1.10, 5.1, 5.6, 5.9)."""
 import asyncio
 import json
-from pathlib import Path
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.domain.runtime import (
     AgentHandle,
     AgentRequest,
@@ -25,7 +25,7 @@ from cli_agentic_society.runtime.cao import (
     extract_envelope,
 )
 
-AUDIT = load_audit(Path(__file__).parents[2] / "docs" / "integration-audit.yaml")
+AUDIT = load_audit(AUDIT_PATH)
 
 
 class FakeTransport:

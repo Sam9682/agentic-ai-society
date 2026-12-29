@@ -2,7 +2,7 @@
 
 Requirements 1.6, 1.9, 5.1, 10.1, 10.2.
 
-Only capabilities that ``docs/integration-audit.yaml`` marks ``verified`` are usable:
+Only capabilities that ``data/integration-audit.yaml`` marks ``verified`` are usable:
 
 * Launch path (``aap.launch``): when verified, sessions are created through AAP and the
   session id returned by AAP is the only id followed (send, wait, cancel, reconcile,

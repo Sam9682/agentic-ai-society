@@ -1,0 +1,38 @@
+# Copy to config/local.yaml (git-ignored). No secrets or URLs here:
+# credentials and endpoints come from the environment (see .env.example).
+schema_version: 1
+runtime: mock            # explicit: mock | real
+policy: policies/strict.yaml
+default_model: mock-small
+models:
+  mock-small:
+    backend: mock
+    name: mock-small
+    parameters:
+      temperature: 0.0
+  baseline-model:
+    backend: mock
+    name: baseline-model
+  default:
+    backend: mock
+    name: default
+store:
+  runs_dir: runs
+  db_path: runs/cas.sqlite
+  # architectures_dir, skills_dir and schemas_dir default to the packaged data.
+  # Uncomment to use your own copies (relative paths are relative to the cwd):
+  # architectures_dir: architectures
+  # skills_dir: skills
+  # schemas_dir: schemas
+# Optional sibling paths to local upstream clones used by the integration audit:
+# upstream_paths:
+#   cao: ../cli-agent-orchestrator
+#   aap: ../agentic-ai-plateform
+
+# Real runtime only (--runtime real). Endpoint and token come from the environment:
+# CAO_BASE_URL (required), CAO_API_TOKEN (optional). Profiles must already exist in CAO.
+# cao:
+#   provider: <cao provider name>
+#   profiles:            # CAS skill name -> installed CAO profile
+#     solver: cas-solver
+#     critic: cas-critic

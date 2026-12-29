@@ -1,0 +1,12 @@
+# A5 ablations: full swarm plus uniform allocation, no evaporation, no shared memory.
+schema_version: 1
+name: ablations
+kind: ablations
+dataset: benchmarks/manifests/cas-benchmark-v1.yaml
+seed: 42
+tokens_per_run: 8000
+phases:
+  - name: a5_ablations
+    candidates: 4
+    task_count: 75
+    replicates: 3

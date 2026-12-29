@@ -1,7 +1,7 @@
 """Machine-readable Integration Audit (Requirements 1.2, 1.6).
 
 Mirrors the capability rows of ``docs/integration-audit.md``. Loaded from
-``docs/integration-audit.yaml`` with ``yaml.safe_load``. Unknown capability
+``data/integration-audit.yaml`` (packaged) with ``yaml.safe_load``. Unknown capability
 keys are treated as unavailable.
 """
 from __future__ import annotations

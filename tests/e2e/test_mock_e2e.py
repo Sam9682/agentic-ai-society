@@ -18,6 +18,7 @@ from typer.testing import CliRunner
 
 from cli_agentic_society.cli import _catalog, _experiment_limits, _registry, app
 from cli_agentic_society.config import load_config
+from cli_agentic_society.data import data_path
 from cli_agentic_society.enums import ExitCode
 from cli_agentic_society.registry.loader import canonical_hash, load
 from cli_agentic_society.registry.validation import validate
@@ -25,7 +26,8 @@ from cli_agentic_society.search.mutation import mutate
 
 SRC = Path(__file__).resolve().parents[2]
 runner = CliRunner()
-COPIED = ("architectures", "skills", "experiments", "benchmarks", "config", "docs")
+COPIED = ("experiments", "benchmarks", "config", "docs")
+PACKAGED = ("architectures", "skills")
 
 
 @pytest.fixture
@@ -34,6 +36,8 @@ def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root.mkdir()
     for name in COPIED:
         shutil.copytree(SRC / name, root / name, ignore=shutil.ignore_patterns("local.yaml"))
+    for name in PACKAGED:
+        shutil.copytree(data_path(name), root / name)
     (root / "config/e2e.yaml").write_text(
         """schema_version: 1
 runtime: mock

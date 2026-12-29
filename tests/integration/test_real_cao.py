@@ -19,11 +19,11 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import Coroutine, Iterator
-from pathlib import Path
 from typing import Any, NoReturn, TypeVar
 
 import pytest
 
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.domain.runtime import (
     AgentHandle,
     AgentRequest,
@@ -46,7 +46,7 @@ pytestmark = [
     pytest.mark.skipif(not REAL, reason="opt-in: set CAS_REAL_TESTS=1 to run real CAO tests"),
 ]
 
-AUDIT = load_audit(Path(__file__).parents[2] / "docs" / "integration-audit.yaml")
+AUDIT = load_audit(AUDIT_PATH)
 TERMINAL = {
     ResultStatus.COMPLETED,
     ResultStatus.FAILED,

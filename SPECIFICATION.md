@@ -170,25 +170,6 @@ cli-agentic-society/
 ├── config/
 │   ├── local.example.yaml
 │   └── policies/strict.yaml
-├── architectures/
-│   ├── a0_single.yaml
-│   ├── a1_single_revision.yaml
-│   ├── a2_ensemble.yaml
-│   ├── a3_pipeline.yaml
-│   ├── a4_hierarchy.yaml
-│   ├── a5_swarm.yaml
-│   ├── a6_blackboard.yaml
-│   ├── a7_market.yaml
-│   └── a8_recursive.yaml
-├── skills/
-│   ├── planner/SKILL.md
-│   ├── solver/SKILL.md
-│   ├── critic/SKILL.md
-│   ├── verifier/SKILL.md
-│   ├── aggregator/SKILL.md
-│   ├── explorer/SKILL.md
-│   ├── pheromone/SKILL.md
-│   └── meta-designer/SKILL.md
 ├── experiments/
 │   ├── smoke.yaml
 │   ├── cas_pilot.yaml
@@ -211,12 +192,13 @@ cli-agentic-society/
 │   ├── evaluator/
 │   ├── search/
 │   ├── reports/
-│   └── storage/
-├── schemas/
+│   ├── storage/
+│   └── data/                  # packaged: {skills,architectures,schemas,benchmarks,
+│                              #   experiments,config}/ et integration-audit.yaml
 ├── migrations/
 ├── tests/{unit,contract,integration,e2e}/
 ├── scripts/
-├── docs/{integration-audit,architecture,operations}.md
+├── docs/{integration-audit,architecture,operations}.md   # audit machine-lisible: src/cli_agentic_society/data/integration-audit.yaml
 ├── .github/workflows/ci.yml
 └── runs/                      # ignoré par Git
 ```
@@ -575,11 +557,16 @@ uv sync
 uv sync --extra dev
 uv run cas --help
 
+# Installation de l'outil puis espace de travail (commandes lancées depuis ce dossier)
+uv tool install git+https://github.com/Sam9682/agentic-ai-society.git
+cas init <dir> && cd <dir> && cp config/local.example.yaml config/local.yaml
+cas doctor --runtime mock
+
 # Diagnostic des dépendances et capacités réelles ; sans agent
 cas doctor --config config/local.yaml
 cas skills list
 cas skills sync --config config/local.yaml --dry-run
-cas architectures validate architectures/
+cas architectures validate    # défaut: architectures packagées
 cas benchmark build --manifest benchmarks/manifests/pilot.yaml --seed 42
 
 # Smoke test simulé et non facturé

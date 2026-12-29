@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -13,9 +11,10 @@ from cli_agentic_society.coordination.hierarchy import (
     parse_subtask_plan,
     plan_for,
 )
+from cli_agentic_society.data import data_path
 from cli_agentic_society.registry.loader import load
 
-MANIFEST = Path(__file__).resolve().parents[2] / "architectures" / "a4_hierarchy.yaml"
+MANIFEST = data_path("architectures") / "a4_hierarchy.yaml"
 
 
 def _plan(*specs: str) -> dict[str, object]:

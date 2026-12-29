@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from cli_agentic_society.config import Config, ConfigError
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.enums import ExitCode
 from cli_agentic_society.runtime.audit import IntegrationAudit, load_audit
 from cli_agentic_society.runtime.base import RuntimeAdapter
@@ -31,7 +32,7 @@ from cli_agentic_society.runtime.selection import (
 
 ENV_URL = "CAO_BASE_URL"
 ENV_TOKEN = "CAO_API_TOKEN"  # noqa: S105 - variable name, not a secret
-DEFAULT_AUDIT = Path("docs/integration-audit.yaml")
+DEFAULT_AUDIT = AUDIT_PATH
 
 RuntimeFactory = Callable[[BackendSelection], RuntimeAdapter]
 

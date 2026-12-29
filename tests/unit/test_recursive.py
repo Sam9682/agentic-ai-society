@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -12,9 +10,10 @@ from cli_agentic_society.coordination.recursive import (
     policy_of,
     run_recursive,
 )
+from cli_agentic_society.data import data_path
 from cli_agentic_society.registry.loader import load
 
-MANIFEST = Path(__file__).resolve().parents[2] / "architectures" / "a8_recursive.yaml"
+MANIFEST = data_path("architectures") / "a8_recursive.yaml"
 
 
 def test_manifest_loads_with_bounds() -> None:

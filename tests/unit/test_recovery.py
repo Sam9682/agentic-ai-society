@@ -12,6 +12,7 @@ import pytest
 from typer.testing import CliRunner
 
 from cli_agentic_society.cli import app
+from cli_agentic_society.data import data_path
 from cli_agentic_society.domain.runtime import AgentHandle, AgentResult, ExternalState
 from cli_agentic_society.engine.lifecycle import AgentState, ExperimentState, Lifecycle
 from cli_agentic_society.engine.recovery import (
@@ -198,8 +199,8 @@ models:
 store:
   runs_dir: {tmp_path / "runs"}
   db_path: {tmp_path / "runs/cas.sqlite"}
-  architectures_dir: {ROOT / "architectures"}
-  skills_dir: {ROOT / "skills"}
+  architectures_dir: {data_path("architectures")}
+  skills_dir: {data_path("skills")}
   hidden_tests_dir: {tmp_path / "hidden"}
   retention_days: 30
 """,

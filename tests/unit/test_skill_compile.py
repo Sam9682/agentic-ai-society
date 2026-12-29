@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from typer.testing import CliRunner
 
 from cli_agentic_society.cli import app
+from cli_agentic_society.data import data_path
 from cli_agentic_society.registry.compile import (
     CompileCollisionError,
     compile_skills,
@@ -16,7 +17,7 @@ from cli_agentic_society.registry.compile import (
 )
 from cli_agentic_society.registry.skills import SkillRegistry, split_front_matter
 
-SKILLS_DIR = Path(__file__).resolve().parents[2] / "skills"
+SKILLS_DIR = data_path("skills")
 
 
 def _registry() -> SkillRegistry:

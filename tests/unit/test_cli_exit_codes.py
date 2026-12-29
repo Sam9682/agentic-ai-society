@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from cli_agentic_society import cli
 from cli_agentic_society.cli import app
+from cli_agentic_society.data import data_path
 from cli_agentic_society.engine.experiment import ExperimentInterrupted
 from cli_agentic_society.enums import ExitCode
 
@@ -35,8 +36,8 @@ models:
 store:
   runs_dir: {tmp_path / "runs"}
   db_path: {db or tmp_path / "runs/cas.sqlite"}
-  architectures_dir: {ROOT / "architectures"}
-  skills_dir: {ROOT / "skills"}
+  architectures_dir: {data_path("architectures")}
+  skills_dir: {data_path("skills")}
   hidden_tests_dir: {tmp_path / "hidden"}
 """,
         encoding="utf-8",

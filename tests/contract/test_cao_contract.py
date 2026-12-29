@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.domain.runtime import (
     AgentRequest,
     ReservedBudget,
@@ -21,7 +22,7 @@ from cli_agentic_society.runtime.audit import load_audit
 from cli_agentic_society.runtime.cao import CaoResponse, CaoRuntime, extract_envelope
 
 FIX = Path(__file__).parent / "fixtures" / "cao"
-AUDIT = load_audit(Path(__file__).parents[2] / "docs" / "integration-audit.yaml")
+AUDIT = load_audit(AUDIT_PATH)
 
 
 def fx(name: str) -> dict:

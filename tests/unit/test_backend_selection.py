@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from cli_agentic_society.config import Config, PolicyConfig
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.enums import EnforcementMode, ExitCode, RuntimeMode
 from cli_agentic_society.runtime.audit import (
     AuditBackend,
@@ -45,7 +46,7 @@ CAO, AAP = AuditBackend.CAO, AuditBackend.AAP
 
 
 def test_shipped_audit_selects_cao_without_aap_services():
-    audit = load_audit(ROOT / "docs" / "integration-audit.yaml")
+    audit = load_audit(AUDIT_PATH)
     sel = select_backend(_cfg(mode=EnforcementMode.OBSERVATIONAL), audit)
     assert sel.launch_backend is LaunchBackend.CAO
     assert sel.aap_services == ()
@@ -55,7 +56,7 @@ def test_shipped_audit_selects_cao_without_aap_services():
 
 
 def test_shipped_audit_refused_in_strict_mode():
-    audit = load_audit(ROOT / "docs" / "integration-audit.yaml")
+    audit = load_audit(AUDIT_PATH)
     with pytest.raises(BackendSelectionError) as ei:
         select_backend(_cfg(), audit)
     assert ei.value.exit_code is ExitCode.BUDGET_OR_SECURITY_BLOCK

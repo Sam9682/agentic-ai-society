@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 import cli_agentic_society
 from cli_agentic_society.config import Config
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.domain.plan import ExperimentManifest, PlanPhase, RunPlan
 from cli_agentic_society.enums import EnforcementMode, RuntimeMode
 from cli_agentic_society.registry.loader import ArchitectureLoadError, canonical_hash, load
@@ -100,7 +101,7 @@ def build_plan(
     manifest_path: Path,
     config: Config,
     *,
-    audit_path: Path = Path("docs/integration-audit.yaml"),
+    audit_path: Path = AUDIT_PATH,
 ) -> RunPlan:
     """Compute the Run_Plan. Nothing is launched or written."""
     manifest, manifest_hash = load_manifest(manifest_path)

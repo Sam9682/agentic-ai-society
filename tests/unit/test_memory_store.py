@@ -1,13 +1,13 @@
 """Unit tests for the A6 blackboard MemoryStore (Requirements 3.11, 7.5, 7.7)."""
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from cli_agentic_society.data import data_path
 from cli_agentic_society.domain.architecture import Limits
 from cli_agentic_society.domain.skill import SkillSpec
 from cli_agentic_society.memory import (
@@ -132,8 +132,7 @@ def test_property_read_returns_only_live_items_and_traces(
 
 
 def test_a6_manifest_is_valid() -> None:
-    root = Path(__file__).resolve().parents[2]
-    arch = load(root / "architectures" / "a6_blackboard.yaml")
+    arch = load(data_path("architectures") / "a6_blackboard.yaml")
     sk = lambda n, roles: SkillSpec(  # noqa: E731
         name=n, version="1.0.0", content_hash="sha256:" + "0" * 64, roles=roles
     )

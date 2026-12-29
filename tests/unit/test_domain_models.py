@@ -2,19 +2,19 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 import yaml
 from pydantic import ValidationError
 
+from cli_agentic_society.data import data_path
 from cli_agentic_society.domain.architecture import Architecture
 from cli_agentic_society.domain.events import CASEvent
 from cli_agentic_society.domain.pheromone import PheromoneTrail
 from cli_agentic_society.domain.schemas import SCHEMA_MODELS, render_schema
 from cli_agentic_society.domain.usage import Usage
 
-SCHEMAS_DIR = Path(__file__).resolve().parents[2] / "schemas"
+SCHEMAS_DIR = data_path("schemas")
 
 A3 = """
 schema_version: 1

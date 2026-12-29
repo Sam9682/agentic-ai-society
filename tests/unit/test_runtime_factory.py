@@ -6,13 +6,14 @@ from pathlib import Path
 import pytest
 
 from cli_agentic_society.config import Config, ConfigError, load_config
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.runtime.audit import load_audit
 from cli_agentic_society.runtime.cao import CaoRuntime
 from cli_agentic_society.runtime.factory import build_runtime_factory
 from cli_agentic_society.runtime.selection import select_backend
 
 ROOT = Path(__file__).parents[2]
-AUDIT_PATH = ROOT / "docs" / "integration-audit.yaml"
+AUDIT_PATH = AUDIT_PATH
 POLICY = {"name": "p", "mode": "observational", "max_total_tokens": 1000}
 
 

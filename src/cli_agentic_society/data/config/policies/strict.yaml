@@ -1,0 +1,9 @@
+name: strict
+mode: strict
+required_capabilities:
+  - enforced_token_limit
+  - enforced_tool_policy
+allowed_tools: []
+max_total_tokens: 100000
+max_parallel_agents: 4
+forbid_network: true

@@ -15,6 +15,7 @@ from cli_agentic_society.coordination.stigmergy import (
     public_reward,
     update_strength,
 )
+from cli_agentic_society.data import data_path
 from cli_agentic_society.domain.architecture import Limits
 from cli_agentic_society.registry.loader import load
 from cli_agentic_society.registry.skills import SkillRegistry
@@ -88,8 +89,8 @@ def test_ablations() -> None:
 
 
 def test_manifest_a5_valid() -> None:
-    arch = load(ROOT / "architectures" / "a5_swarm.yaml")
-    reg = SkillRegistry(ROOT / "skills", commit_resolver=lambda _p: None).load()
+    arch = load(data_path("architectures") / "a5_swarm.yaml")
+    reg = SkillRegistry(data_path("skills"), commit_resolver=lambda _p: None).load()
     catalog = Catalog(
         skills={s.name: [s] for s in reg.all()},
         roles=frozenset(r for s in reg.all() for r in s.roles),

@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import sqlite3
 import sys
 from collections.abc import Callable
@@ -29,6 +30,7 @@ import typer
 from cli_agentic_society import guide
 from cli_agentic_society.bench import FAMILIES, generate_dataset, write_manifest
 from cli_agentic_society.config import Config, ConfigError, load_config
+from cli_agentic_society.data import AUDIT_PATH, data_path
 from cli_agentic_society.domain.architecture import Architecture, Limits
 from cli_agentic_society.domain.plan import RunPlan
 from cli_agentic_society.engine.experiment import (
@@ -60,7 +62,9 @@ from cli_agentic_society.storage.store import Store
 
 DEFAULT_CONFIG = Path("config/local.yaml")
 EXAMPLE_CONFIG = Path("config/local.example.yaml")
-DEFAULT_AUDIT = Path("docs/integration-audit.yaml")
+PACKAGED_EXAMPLE_CONFIG = data_path("config") / "local.example.yaml"
+DEFAULT_AUDIT = AUDIT_PATH
+DEFAULT_SKILLS_DIR = data_path("skills")
 
 app = typer.Typer(
     help="cli-agentic-society: experiments on organizations of agents.",
@@ -97,8 +101,17 @@ def _fail(message: str, code: ExitCode) -> NoReturn:
 
 
 def _config(path: Path, runtime: str | None = None) -> Config:
-    if path == DEFAULT_CONFIG and not path.exists() and EXAMPLE_CONFIG.exists():
-        path = EXAMPLE_CONFIG
+    if path == DEFAULT_CONFIG and not path.exists():
+        if EXAMPLE_CONFIG.exists():
+            path = EXAMPLE_CONFIG
+        elif PACKAGED_EXAMPLE_CONFIG.exists():
+            path = PACKAGED_EXAMPLE_CONFIG
+        if path != DEFAULT_CONFIG and runtime is None:
+            typer.echo(
+                f"note: {DEFAULT_CONFIG} not found, using the example config {path} "
+                "(runtime comes from that file; pass --runtime to choose explicitly)",
+                err=True,
+            )
     if runtime is not None and runtime not in {m.value for m in RuntimeMode}:
         _fail(f"unknown runtime {runtime!r} (use mock or real)", ExitCode.INVALID_CONFIG)
     try:
@@ -163,6 +176,61 @@ def _require_experiment(store: Store, experiment_id: str) -> sqlite3.Row:
     return rows[0]
 
 
+# ---- init --------------------------------------------------------------------------------
+_ARCH_LINE = "  # architectures_dir: architectures\n"
+_ARCH_ACTIVE = (
+    "  # Workspace copy created by `cas init`. Relative paths are relative to the cwd,\n"
+    "  # so run cas from this directory. Remove this line to use the packaged architectures.\n"
+    "  architectures_dir: architectures\n"
+)
+_COPY_IGNORE = shutil.ignore_patterns(".gitkeep", "__pycache__", "*.pyc")
+
+
+@app.command("init")
+def init(
+    directory: Annotated[Path, typer.Argument(help="Workspace directory to create.")],
+) -> None:
+    """Create a workspace with the default experiments, architectures and example config.
+
+    Skills and schemas stay in the package. Refuses an existing non-empty directory.
+    """
+    if directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
+        _fail(f"{directory} exists and is not an empty directory", ExitCode.INVALID_CONFIG)
+    created: list[str] = []
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        for name in ("experiments", "architectures"):
+            shutil.copytree(data_path(name), directory / name, ignore=_COPY_IGNORE)
+            created.append(f"{name}/")
+        shutil.copytree(
+            data_path("benchmarks") / "manifests",
+            directory / "benchmarks" / "manifests",
+            ignore=_COPY_IGNORE,
+        )
+        created.append("benchmarks/manifests/")
+        config_src = data_path("config")
+        shutil.copytree(
+            config_src / "policies", directory / "config" / "policies", ignore=_COPY_IGNORE
+        )
+        created.append("config/policies/")
+        example = (config_src / "local.example.yaml").read_text(encoding="utf-8")
+        if _ARCH_LINE not in example:
+            raise OSError("packaged example config lacks the architectures_dir line")
+        (directory / "config" / "local.example.yaml").write_text(
+            example.replace(_ARCH_LINE, _ARCH_ACTIVE, 1), encoding="utf-8"
+        )
+        created.append("config/local.example.yaml")
+    except OSError as exc:
+        _fail(f"cannot initialise {directory}: {exc}", ExitCode.RUNTIME_ERROR)
+    typer.echo(f"initialised {directory}")
+    for item in created:
+        typer.echo(f"  created {item}")
+    typer.echo("next steps:")
+    typer.echo(f"  cd {shlex.quote(str(directory))}")
+    typer.echo("  cp config/local.example.yaml config/local.yaml")
+    typer.echo("  cas doctor --runtime mock")
+
+
 # ---- doctor ------------------------------------------------------------------------------
 
 
@@ -219,7 +287,7 @@ def _doctor_checks(cfg: Config, audit_path: Path) -> list[str]:
 
 @skills_app.command("list")
 def skills_list(
-    skills_dir: Annotated[Path, typer.Option("--skills-dir")] = Path("skills"),
+    skills_dir: Annotated[Path, typer.Option("--skills-dir")] = DEFAULT_SKILLS_DIR,
 ) -> None:
     """List catalogue skills with version and content hash."""
     registry = _registry(skills_dir)
@@ -232,7 +300,7 @@ def skills_sync(
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="List planned changes, write nothing.")
     ] = False,
-    skills_dir: Annotated[Path, typer.Option("--skills-dir")] = Path("skills"),
+    skills_dir: Annotated[Path, typer.Option("--skills-dir")] = DEFAULT_SKILLS_DIR,
     run_dir: Annotated[Path, typer.Option("--run-dir")] = Path("runs/local/local"),
     experiment_id: Annotated[str, typer.Option("--experiment")] = "local",
 ) -> None:

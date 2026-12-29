@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from cli_agentic_society.data import data_path
 from cli_agentic_society.domain.architecture import Limits
 from cli_agentic_society.registry.loader import canonical_hash, load
 from cli_agentic_society.registry.skills import SkillRegistry
@@ -24,7 +25,7 @@ EXPERIMENT = Limits(
 
 
 def _catalog() -> Catalog:
-    reg = SkillRegistry(ROOT / "skills", commit_resolver=lambda _p: None).load()
+    reg = SkillRegistry(data_path("skills"), commit_resolver=lambda _p: None).load()
     return Catalog(
         skills={s.name: [s] for s in reg.all()},
         roles=frozenset(r for s in reg.all() for r in s.roles),
@@ -34,14 +35,14 @@ def _catalog() -> Catalog:
 
 @pytest.mark.parametrize("name", NAMES)
 def test_manifest_is_valid(name: str) -> None:
-    arch = load(ROOT / "architectures" / f"{name}.yaml")
+    arch = load(data_path("architectures") / f"{name}.yaml")
     assert arch.id == name
     assert validate(arch, _catalog(), EXPERIMENT) == []
     assert canonical_hash(arch).startswith("sha256:")
 
 
 def test_families_and_bounds() -> None:
-    archs = {n: load(ROOT / "architectures" / f"{n}.yaml") for n in NAMES}
+    archs = {n: load(data_path("architectures") / f"{n}.yaml") for n in NAMES}
     assert archs["a0_single"].limits.max_revision_rounds == 0
     assert archs["a2_ensemble"].coordination.params["n"] == 3
     revise = next(e for e in archs["a1_single_revision"].edges if e.id == "revise")

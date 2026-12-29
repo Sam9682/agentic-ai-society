@@ -33,6 +33,7 @@ from typing import Any
 from cli_agentic_society.bench.generators import GeneratedTask, canonical_json, generate_dataset
 from cli_agentic_society.bench.splits import FreezeError, FreezeGate
 from cli_agentic_society.config import Config
+from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.domain.architecture import Architecture
 from cli_agentic_society.domain.plan import PlanPhase, RunPlan
 from cli_agentic_society.engine.budget import BudgetController, PreflightError, Scope
@@ -133,7 +134,7 @@ class ExperimentManager:
         *,
         validator: ArchValidator | None = None,
         skills_dir: Path | None = None,
-        audit_path: Path = Path("docs/integration-audit.yaml"),
+        audit_path: Path = AUDIT_PATH,
         runtime_factory: RuntimeFactory | None = None,
     ) -> None:
         self.config = config

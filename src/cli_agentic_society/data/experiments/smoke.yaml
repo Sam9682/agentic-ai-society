@@ -1,0 +1,11 @@
+# 3-task smoke test (Req 14.11): A0 vs A3 on 3 tasks, 1 replicate.
+schema_version: 1
+name: smoke
+kind: smoke
+dataset: benchmarks/manifests/cas-benchmark-v1.yaml
+seed: 42
+tokens_per_run: 8000
+phases:
+  - name: smoke
+    architectures: [a0_single.yaml, a3_pipeline.yaml]
+    task_count: 3

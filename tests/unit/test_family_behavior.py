@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from cli_agentic_society.data import data_path
 from cli_agentic_society.domain.architecture import Limits
 from cli_agentic_society.engine.budget import BudgetController, Scope
 from cli_agentic_society.engine.lifecycle import Lifecycle
@@ -40,7 +41,7 @@ EXPERIMENT = Limits(
 
 
 def _catalog() -> Catalog:
-    reg = SkillRegistry(ROOT / "skills", commit_resolver=lambda _p: None).load()
+    reg = SkillRegistry(data_path("skills"), commit_resolver=lambda _p: None).load()
     return Catalog(
         skills={s.name: [s] for s in reg.all()},
         roles=frozenset(r for s in reg.all() for r in s.roles),
@@ -62,7 +63,7 @@ def lc(tmp_path: Path):
 
 @pytest.mark.parametrize(("family", "name"), list(FAMILIES.items()))
 def test_family_runs_on_mock_runtime(lc: Lifecycle, family: str, name: str) -> None:
-    arch = load(ROOT / "architectures" / f"{name}.yaml")
+    arch = load(data_path("architectures") / f"{name}.yaml")
     assert validate(arch, _catalog(), EXPERIMENT) == []
     budget = BudgetController(lc.store, "exp1", {Scope.TASK: {}})
     runner = CognitiveGraphRunner(

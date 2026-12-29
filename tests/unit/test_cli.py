@@ -7,6 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from cli_agentic_society.cli import app
+from cli_agentic_society.data import data_path
 from cli_agentic_society.enums import ExitCode
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,8 +33,8 @@ models:
 store:
   runs_dir: {tmp_path / "runs"}
   db_path: {tmp_path / "runs/cas.sqlite"}
-  architectures_dir: {ROOT / "architectures"}
-  skills_dir: {ROOT / "skills"}
+  architectures_dir: {data_path("architectures")}
+  skills_dir: {data_path("skills")}
   hidden_tests_dir: {tmp_path / "hidden"}
 """,
         encoding="utf-8",
@@ -53,11 +54,12 @@ def test_skills_list_and_dry_run() -> None:
 def test_architectures_validate_and_show(tmp_path: Path) -> None:
     cfg = _write_cfg(tmp_path, "mock")
     res = runner.invoke(
-        app, ["architectures", "validate", str(ROOT / "architectures/a0_single.yaml"),
+        app, ["architectures", "validate", str(data_path("architectures") / "a0_single.yaml"),
               "--config", str(cfg)]
     )
     assert res.exit_code == ExitCode.OK, res.output
-    res = runner.invoke(app, ["architectures", "show", str(ROOT / "architectures/a0_single.yaml")])
+    a0 = str(data_path("architectures") / "a0_single.yaml")
+    res = runner.invoke(app, ["architectures", "show", a0])
     assert res.exit_code == ExitCode.OK
     assert "sha256:" in res.output
 

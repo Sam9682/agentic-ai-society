@@ -20,9 +20,11 @@ models:
 store:
   runs_dir: runs
   db_path: runs/cas.sqlite
-  architectures_dir: architectures
-  skills_dir: skills
-  schemas_dir: schemas
+  # architectures_dir, skills_dir and schemas_dir default to the packaged data.
+  # Uncomment to use your own copies (relative paths are relative to the cwd):
+  # architectures_dir: architectures
+  # skills_dir: skills
+  # schemas_dir: schemas
 # Optional sibling paths to local upstream clones used by the integration audit:
 upstream_paths:
    cao: ../cli-agent-orchestrator

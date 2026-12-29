@@ -1,6 +1,7 @@
 """JSON Schema export for the domain models.
 
-Run ``python -m cli_agentic_society.domain.schemas`` to regenerate ``schemas/``.
+Run ``python -m cli_agentic_society.domain.schemas`` to regenerate the packaged
+``src/cli_agentic_society/data/schemas/`` directory.
 """
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from cli_agentic_society.data import data_path
 from cli_agentic_society.domain.architecture import Architecture, Limits
 from cli_agentic_society.domain.events import CASEvent
 from cli_agentic_society.domain.pheromone import PheromoneTrail
@@ -54,6 +56,5 @@ def export_schemas(out_dir: Path) -> list[Path]:
 
 
 if __name__ == "__main__":
-    target = Path(__file__).resolve().parents[3] / "schemas"
-    for p in export_schemas(target):
+    for p in export_schemas(data_path("schemas")):
         print(p)

@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from cli_agentic_society.data import data_path
 from cli_agentic_society.enums import EnforcementMode, RuntimeMode
 
 
@@ -49,9 +50,10 @@ class PolicyConfig(_Strict):
 class StorePaths(_Strict):
     runs_dir: Path = Path("runs")
     db_path: Path = Path("runs/cas.sqlite")
-    architectures_dir: Path = Path("architectures")
-    skills_dir: Path = Path("skills")
-    schemas_dir: Path = Path("schemas")
+    # Default to the packaged data; a value from the config file overrides (relative to the cwd).
+    architectures_dir: Path = Field(default_factory=lambda: data_path("architectures"))
+    skills_dir: Path = Field(default_factory=lambda: data_path("skills"))
+    schemas_dir: Path = Field(default_factory=lambda: data_path("schemas"))
     # Outside runs_dir and never mounted in agent volumes (Req 11.10).
     hidden_tests_dir: Path = Path("~/.cas/hidden_tests")
     # Days to keep regenerable artifacts of finished experiments. None keeps everything.
