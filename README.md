@@ -363,11 +363,15 @@ The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) an
 |---|---|
 | `cas doctor [--runtime mock\|real]` | Config, audit gate, backend selection, skills, architectures |
 | `cas skills list \| sync` | List or sync skills |
+| `cas skills show <name>` | Show one skill |
 | `cas architectures validate \| show` | Validate or show manifests |
+| `cas architectures list` | List the packaged architectures |
 | `cas benchmark build` | Generate the public task manifest |
 | `cas experiment plan <manifest>` | Build the immutable plan and hash; executes nothing |
 | `cas experiment launch <manifest> [--config <file>] [--runtime mock\|real]` | Guided interactive run: checks, plan review, approval by plan hash, post-run actions |
 | `cas experiment run <manifest>` | Run the plan (`--runtime real --confirm --plan-hash ...` for real) |
+| `cas experiment list` | List stored experiments |
+| `cas experiment show <id>` | Show one stored experiment |
 | `cas experiment status \| report \| export <id>` | Read stored results |
 | `cas experiment cancel <id>` or `--emergency` | Stop and release sessions and reserved budget |
 | `cas experiment resume <id> --manifest <file>` | Reconcile sessions, then continue |

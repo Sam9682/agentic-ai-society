@@ -6,7 +6,8 @@ Nothing here starts a real run on import or install. The runtime mode is read fr
 5 runtime error, 6 interrupted.
 
 ``experiment plan`` (16.2), ``run``/``report`` (16.3) and ``cancel``/``resume``/``cleanup``
-(16.4) are wired.
+(16.4) are wired. Read-only listing commands: ``experiment list``, ``experiment show <id>``,
+``skills show <name>`` and ``architectures list``.
 
 ``experiment launch`` is the guided, interactive command. It walks the operator through
 prerequisites, config, environment, preflight, plan, run and post-run steps, reusing the
@@ -58,7 +59,7 @@ from cli_agentic_society.registry.validation import Catalog, validate
 from cli_agentic_society.runtime.audit import load_audit
 from cli_agentic_society.runtime.factory import build_runtime_factory
 from cli_agentic_society.runtime.selection import BackendSelectionError, select_backend
-from cli_agentic_society.storage.store import Store
+from cli_agentic_society.storage.store import Store, get_experiment_details, list_experiments
 
 DEFAULT_CONFIG = Path("config/local.yaml")
 EXAMPLE_CONFIG = Path("config/local.example.yaml")
@@ -295,6 +296,32 @@ def skills_list(
         typer.echo(f"{spec.name}\t{spec.version}\t{spec.content_hash}")
 
 
+@skills_app.command("show")
+def skills_show(
+    name: Annotated[str, typer.Argument(help="Skill name.")],
+    skills_dir: Annotated[Path, typer.Option("--skills-dir")] = DEFAULT_SKILLS_DIR,
+) -> None:
+    """Show one skill: its spec fields and SKILL.md instructions (read-only)."""
+    registry = _registry(skills_dir)
+    if name not in registry.names():
+        _fail(
+            f"unknown skill: {name!r}; available: {', '.join(registry.names())}",
+            ExitCode.INVALID_CONFIG,
+        )
+    spec = registry.get(name)
+    typer.echo(f"name: {spec.name}")
+    typer.echo(f"version: {spec.version}")
+    typer.echo(f"content_hash: {spec.content_hash}")
+    typer.echo(f"source_commit: {spec.source_commit}")
+    typer.echo(f"path: {registry.path(name)}")
+    typer.echo(f"roles: {', '.join(spec.roles) or '-'}")
+    typer.echo(f"permissions: {', '.join(spec.permissions) or '-'}")
+    typer.echo(f"input_schema: {json.dumps(spec.input_schema, sort_keys=True)}")
+    typer.echo(f"output_schema: {json.dumps(spec.output_schema, sort_keys=True)}")
+    typer.echo("")
+    typer.echo(registry.body(name))
+
+
 @skills_app.command("sync")
 def skills_sync(
     dry_run: Annotated[
@@ -342,6 +369,33 @@ def architectures_validate(
             typer.echo(f"OK\t{path}\t{canonical_hash(arch)}")
     if bad:
         raise typer.Exit(int(ExitCode.INVALID_CONFIG))
+
+
+@arch_app.command("list")
+def architectures_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
+    """List architecture files: name, node count, coordination, validation status (read-only)."""
+    cfg = _config(config)
+    files = sorted(cfg.store.architectures_dir.glob("*.yaml"))
+    if not files:
+        typer.echo(f"no architecture files found in {cfg.store.architectures_dir}")
+        return
+    catalog = _catalog(cfg, _registry(cfg.store.skills_dir))
+    typer.echo("file\tname\tnodes\tcoordination\tstatus")
+    for path in files:
+        arch, errs = _validate_file(path, cfg, catalog)
+        if arch is None:
+            status = "invalid: " + (errs[0].splitlines()[0] if errs else "load error")[:80]
+            typer.echo(f"{path.name}\t-\t-\t-\t{status}")
+            continue
+        if errs:
+            first = errs[0].splitlines()[0][:80]
+            extra = f" (+{len(errs) - 1} more)" if len(errs) > 1 else ""
+            status = f"invalid: {first}{extra}"
+        else:
+            status = "ok"
+        typer.echo(
+            f"{path.name}\t{arch.id}\t{len(arch.nodes)}\t{arch.coordination.kind}\t{status}"
+        )
 
 
 @arch_app.command("show")
@@ -757,6 +811,123 @@ def experiment_launch(
         _fail(f"step {failed.step} ({failed.name}) failed: {failed.message}", failed.exit_code)
 
 
+@exp_app.command("list")
+def experiment_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
+    """List every experiment in the store: id, name, state, created time and run counts."""
+    cfg = _config(config)
+    rows = list_experiments(cfg.store.db_path)
+    if not rows:
+        typer.echo(f"no experiments found (store: {cfg.store.db_path})")
+        return
+    header = ("EXPERIMENT_ID", "NAME", "STATE", "CREATED", "RUNS")
+    table = [header]
+    for r in rows:
+        runs = r["runs"]
+        detail = ", ".join(f"{k}={v}" for k, v in sorted(runs.items()))
+        table.append(
+            (r["experiment_id"], r["name"], r["state"], r["created_at"],
+             f"{sum(runs.values())} ({detail})" if runs else "0")
+        )
+    widths = [max(len(row[i]) for row in table) for i in range(len(header))]
+    for row in table:
+        typer.echo("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip())
+
+
+def _stored_record(runs_dir: Path, experiment_id: str, manifest_json: str | None) -> dict[str, Any]:
+    """The stored manifest/plan record: the snapshot file first, then the database column."""
+    path = runs_dir / experiment_id / "manifest.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = None
+    if not isinstance(data, dict):
+        try:
+            data = json.loads(manifest_json or "{}")
+        except ValueError:
+            data = {}
+    return data if isinstance(data, dict) else {}
+def _show_value(value: Any) -> str:
+    return "null" if value is None else str(value)
+@exp_app.command("show")
+def experiment_show(
+    experiment_id: Annotated[str, typer.Argument()],
+    config: ConfigOpt = DEFAULT_CONFIG,
+) -> None:
+    """Show the stored configuration and details of one experiment (read-only)."""
+    cfg = _config(config)
+    exp = get_experiment_details(cfg.store.db_path, experiment_id)
+    if exp is None:
+        _fail(f"unknown experiment: {experiment_id} (store: {cfg.store.db_path})",
+              ExitCode.INVALID_CONFIG)
+    record = _stored_record(cfg.store.runs_dir, experiment_id, exp["manifest_json"])
+    manifest = record.get("manifest") or {}
+    plan = record.get("plan") or {}
+    echo = typer.echo
+    runtime = exp["runtime_mode"]
+    echo(f"experiment: {exp['experiment_id']}")
+    echo(f"state: {exp['state']}")
+    echo(f"created: {exp['created_at']}  updated: {exp['updated_at']}")
+    echo(f"manifest: {exp['name']}  kind: {_show_value(manifest.get('kind') or plan.get('kind'))}"
+         f"  seed: {_show_value(manifest.get('seed'))}")
+    echo(f"manifest hash: {_show_value(exp['manifest_hash'])}")
+    echo(f"plan hash: {_show_value(exp['plan_hash'])}")
+    echo(f"dataset: {_show_value(manifest.get('dataset'))}")
+    echo(f"runtime: {runtime}  fictitious: {str(exp['fictitious']).lower()}"
+         + ("  (mock runtime, data are fictitious)" if runtime == "mock" else ""))
+    versions = plan.get("versions") or {}
+    isolation = plan.get("isolation") or {}
+    echo(f"policy: {_show_value(versions.get('policy'))}  comparability: {exp['comparability']}")
+    if isolation:
+        echo("  isolation: " + ", ".join(f"{k}={v}" for k, v in sorted(isolation.items())))
+    if plan.get("missing_capabilities"):
+        echo("  missing capabilities: " + ", ".join(plan["missing_capabilities"]))
+    if plan.get("blockers"):
+        echo("  blockers: " + "; ".join(plan["blockers"]))
+    if record.get("rerun_of"):
+        echo(f"rerun of: {record['rerun_of']}")
+    echo(f"phases: {len(plan.get('phases') or [])}")
+    for ph in plan.get("phases") or []:
+        archs = ", ".join(ph.get("architectures") or []) or f"{ph.get('candidates', 0)} candidates"
+        echo(f"  - {ph.get('name')}: architectures: {archs}")
+        echo(f"    tasks: {len(ph.get('task_ids') or [])}  replicates: {ph.get('replicates')}"
+             f"  runs: {ph.get('runs')}  token ceiling: {ph.get('token_ceiling')}")
+        if ph.get("task_ids"):
+            echo("    task ids: " + ", ".join(ph["task_ids"]))
+    runs = exp["runs"]
+    detail = ", ".join(f"{k}={v}" for k, v in sorted(runs.items()))
+    echo(f"runs planned: {_show_value(plan.get('total_runs'))}  "
+         f"stored: {sum(runs.values())}" + (f" ({detail})" if detail else ""))
+    echo("budget (planned limits):")
+    echo(f"  tokens per run: {_show_value(plan.get('tokens_per_run'))}  "
+         f"token ceiling: {_show_value(plan.get('token_ceiling'))}  "
+         f"max sessions: {_show_value(plan.get('max_sessions'))}")
+    cost = plan.get("estimated_cost")
+    reason = plan.get("cost_reason")
+    echo(f"  estimated cost: {_show_value(cost)}" + (f" (reason: {reason})" if cost is None else
+                                                     " (estimate, not a measurement)"))
+    echo("budget ledger (accounted by the budget controller"
+         + ("; synthetic mock values" if runtime == "mock" else "") + "):")
+    if not exp["ledger"]:
+        echo("  null (no ledger entries)")
+    for row in exp["ledger"]:
+        echo(f"  {row['dimension']}: reserved={row['reserved']} consumed={row['consumed']} "
+             f"released={row['released']}")
+    echo("usage records:")
+    if not exp["usage"]:
+        echo("  null (reason: no usage records stored for this experiment)")
+    for row in exp["usage"]:
+        echo(f"  provenance={row['provenance']} records={row['records']} "
+             f"input_tokens={_show_value(row['input_tokens'])} "
+             f"output_tokens={_show_value(row['output_tokens'])} "
+             f"cost_real={_show_value(row['cost_real'])} "
+             f"cost_estimated={_show_value(row['cost_estimated'])}"
+             + (" (estimated, not measured)" if row["provenance"] == "estimated" else ""))
+    for name, why in sorted(exp["usage_missing_reasons"].items()):
+        echo(f"  not measured: {name} (reason: {why})")
+    artifact = plan.get("artifact_dir")
+    echo(f"artifact dir: {_show_value(artifact)}"
+         + ("" if artifact is None else "" if Path(str(artifact)).is_dir() else " (not found)"))
+    echo(f"events dir: {cfg.store.runs_dir / experiment_id}")
 @exp_app.command("status")
 def experiment_status(
     experiment_id: Annotated[str, typer.Argument()],

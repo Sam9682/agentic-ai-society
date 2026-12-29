@@ -175,3 +175,99 @@ class Store:
             return added
 
         return self.writer.run(work)
+
+
+def get_experiment_details(db_path: Path, experiment_id: str) -> dict[str, Any] | None:
+    """Read-only details of one experiment: row, run counts, budget ledger and usage records.
+
+    Never creates the database or any directory. Returns None when the database is missing,
+    has no experiments table, or the id is unknown. Usage fields keep their provenance; a value
+    that was not measured stays None, with the recorded reasons.
+    """
+    if not Path(db_path).is_file():
+        return None
+    conn = connect(Path(db_path), readonly=True)
+    try:
+        try:
+            exp = conn.execute(
+                "SELECT experiment_id, name, runtime_mode, comparability, state, manifest_hash, "
+                "plan_hash, manifest_json, fictitious, created_at, updated_at "
+                "FROM experiments WHERE experiment_id = ?", (experiment_id,)).fetchone()
+            if exp is None:
+                return None
+            runs = conn.execute(
+                "SELECT state, COUNT(*) AS n FROM runs WHERE experiment_id = ? GROUP BY state",
+                (experiment_id,)).fetchall()
+            ledger = conn.execute(
+                "SELECT dimension, SUM(reserved) AS reserved, SUM(consumed) AS consumed, "
+                "SUM(released) AS released FROM budget_ledger WHERE experiment_id = ? "
+                "GROUP BY dimension ORDER BY dimension", (experiment_id,)).fetchall()
+            usage = conn.execute(
+                "SELECT u.usage_provenance AS provenance, COUNT(*) AS records, "
+                "SUM(u.input_tokens) AS input_tokens, SUM(u.output_tokens) AS output_tokens, "
+                "SUM(u.cost_real) AS cost_real, SUM(u.cost_estimated) AS cost_estimated "
+                "FROM usage_records u JOIN runs r ON r.run_id = u.run_id "
+                "WHERE r.experiment_id = ? GROUP BY u.usage_provenance "
+                "ORDER BY u.usage_provenance", (experiment_id,)).fetchall()
+            reasons = conn.execute(
+                "SELECT DISTINCT u.missing_reasons_json AS reasons FROM usage_records u "
+                "JOIN runs r ON r.run_id = u.run_id WHERE r.experiment_id = ? "
+                "AND u.missing_reasons_json != '{}'", (experiment_id,)).fetchall()
+        except sqlite3.OperationalError:
+            return None
+    finally:
+        conn.close()
+    missing: dict[str, str] = {}
+    for row in reasons:
+        try:
+            parsed = json.loads(row["reasons"])
+        except ValueError:
+            continue
+        if isinstance(parsed, dict):
+            missing.update({str(k): str(v) for k, v in parsed.items()})
+    return {
+        **{k: exp[k] for k in exp.keys() if k != "fictitious"},
+        "fictitious": bool(exp["fictitious"]),
+        "runs": {r["state"]: r["n"] for r in runs},
+        "ledger": [dict(r) for r in ledger],
+        "usage": [dict(r) for r in usage],
+        "usage_missing_reasons": missing,
+    }
+def list_experiments(db_path: Path) -> list[dict[str, Any]]:
+    """Read-only listing of every experiment with its run counts by state.
+
+    Never creates the database or any directory. Returns an empty list when the database file
+    is missing or has no experiments table yet. Oldest experiment first.
+    """
+    if not Path(db_path).is_file():
+        return []
+    conn = connect(Path(db_path), readonly=True)
+    try:
+        try:
+            exps = conn.execute(
+                "SELECT experiment_id, name, state, runtime_mode, fictitious, created_at "
+                "FROM experiments ORDER BY created_at, experiment_id"
+            ).fetchall()
+            counts = conn.execute(
+                "SELECT experiment_id, state, COUNT(*) AS n FROM runs "
+                "GROUP BY experiment_id, state"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            return []
+    finally:
+        conn.close()
+    by_exp: dict[str, dict[str, int]] = {}
+    for row in counts:
+        by_exp.setdefault(row["experiment_id"], {})[row["state"]] = row["n"]
+    return [
+        {
+            "experiment_id": e["experiment_id"],
+            "name": e["name"],
+            "state": e["state"],
+            "runtime_mode": e["runtime_mode"],
+            "fictitious": bool(e["fictitious"]),
+            "created_at": e["created_at"],
+            "runs": by_exp.get(e["experiment_id"], {}),
+        }
+        for e in exps
+    ]
