@@ -131,7 +131,7 @@ Shipped policies: `config/policies/strict.yaml` and `config/policies/observation
 
 | Field | Required | Meaning |
 |---|---|---|
-| `backend` | yes | Backend that serves the model (`mock` in the examples). |
+| `backend` | yes | Backend that serves the model (`mock` in the examples, `cao` or `aap`). |
 | `name` | yes | Model name sent to the backend. With CAO the model is requested at launch and CAO reports whether it was honored. |
 | `parameters` | no | Free-form mapping, for example `temperature`. Sampling parameters are not settable through CAO. |
 

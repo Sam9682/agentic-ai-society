@@ -183,6 +183,7 @@ class CaoRuntime:
         provider: str,
         profiles: Mapping[str, str],
         working_directory: str | None = None,
+        models: Mapping[str, str] | None = None,
         redactor: Redactor | None = None,
         poll_interval_s: float = 1.0,
         cancel_poll_attempts: int = 10,
@@ -195,6 +196,8 @@ class CaoRuntime:
         self._provider = provider
         self._profiles = dict(profiles)  # skill_name -> pre-registered CAO profile
         self._cwd = working_directory
+        # model_ref (architecture catalog key) -> backend model name from the config.
+        self._models = dict(models or {})
         self._redactor = redactor or Redactor()
         self._poll = poll_interval_s
         self._cancel_attempts = cancel_poll_attempts
@@ -208,6 +211,10 @@ class CaoRuntime:
     def _require(self, key: str, capability: str) -> None:
         if not self._audit.verified(key):
             raise CapabilityRefused(capability, f"audit entry {key!r} is not verified")
+
+    def _model_name(self, request: AgentRequest) -> str:
+        """Backend model name for ``model_ref`` (e.g. ``baseline-model`` -> ``auto``)."""
+        return self._models.get(request.model_ref, request.model_ref)
 
     def _session(self, handle: AgentHandle) -> _Session:
         try:
@@ -347,7 +354,7 @@ class CaoRuntime:
             "provider": self._provider,
             "session_name": name,
             "allowed_tools": list(request.tool_policy.allowed_tools),
-            "model": request.model_ref,
+            "model": self._model_name(request),
             "idempotency_key": request.idempotency_key,
         }
         if self._cwd:
@@ -358,7 +365,11 @@ class CaoRuntime:
         s = _Session(request=request, name=name, terminal_ids=[], events=[])
         self._sessions[name] = s
         self._by_key[request.idempotency_key] = name
-        self._emit(s, "agent.launched", {"provider": self._provider, "model": request.model_ref})
+        self._emit(
+            s,
+            "agent.launched",
+            {"provider": self._provider, "model": self._model_name(request)},
+        )
         return AgentHandle(external_session_id=name, cas_agent_id=request.agent_id)
 
     async def send(self, handle: AgentHandle, message: AgentMessage) -> None:
@@ -467,7 +478,7 @@ class CaoRuntime:
     def model_record(self, request: AgentRequest) -> ModelRecord:
         return ModelRecord.create(
             CAO_BACKEND,
-            request.model_ref,
+            self._model_name(request),
             {
                 "provider": self._provider,
                 "model_honored": "unverified",

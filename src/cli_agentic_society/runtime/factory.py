@@ -90,6 +90,7 @@ def build_runtime_factory(
             provider=cao.provider,
             profiles=cao.profiles,
             working_directory=cao.working_directory,
+            models={ref: m.name for ref, m in config.models.items()},
             poll_interval_s=cao.poll_interval_s,
         )
 

@@ -7,15 +7,15 @@ policy: policies/observational.yaml
 default_model: mock-small
 models:
   mock-small:
-    backend: mock
+    backend: cao
     name: mock-small
     parameters:
       temperature: 0.0
   baseline-model:
-    backend: mock
+    backend: cao
     name: auto
   default:
-    backend: mock
+    backend: cao
     name: default
 store:
   runs_dir: runs
