@@ -1,0 +1,1 @@
+{"method":"POST","path":"/terminals/{id}/input","params":{"message":"<redacted>"},"response":{"status":200,"body":{"success":true}}}

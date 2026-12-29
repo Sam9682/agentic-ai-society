@@ -203,9 +203,10 @@ not present them as measured.
 - Real runs spend budget. Start with `experiments/smoke.yaml` (6 runs, 3 tasks) and check the plan's
   token ceiling before you confirm. CAS caps launches, wall time and agent count itself, but
   token limits are not enforced by CAO.
-- CAS mailbox delivery between agents over CAO is not verified, so architectures that need
-  agent-to-agent messaging (swarm, blackboard, market, recursive) may be refused or limited on
-  real runs (untested). Start with A0 to A3.
+- CAS mailbox delivery between agents goes through `POST /terminals/{id}/input`, which is
+  implemented from static audit evidence and not exercised against a live CAO. Architectures that
+  need agent-to-agent messaging (swarm, blackboard, market, recursive) are untested on real runs.
+  Start with A0 to A3.
 - Sampling parameters such as temperature are not settable through CAO.
 - To check the CAO adapter alone against your server, use the opt-in tests:
   `CAS_REAL_TESTS=1 CAS_CAO_URL=... CAS_CAO_PROVIDER=... uv run pytest -m integration` (see
@@ -225,6 +226,10 @@ not present them as measured.
   tests only. AAP is not used to launch sessions (audit: no launch path). In the current audit
   (Gate G0 = PARTIAL, see `docs/integration-audit.md`), strict mode blocks the plan because CAO cannot
   enforce token limits or tool policy; use the observational policy. See "Run for real" below.
+- **Task delivery is implemented but not exercised live.** `CaoRuntime.launch` sends the task
+  prompt, and `send` sends mailbox messages, over `POST /terminals/{id}/input`. This comes from
+  static audit evidence of upstream `main` (`cao.terminal_input`), not from a live CAO. Earlier real
+  runs scored 0% because the task was never sent to the agent.
 - **`cas experiment run` does not run search or validation phases.** It executes the phases
   of a manifest as plain run phases. The search engine (`src/cli_agentic_society/search/`) is
   implemented and unit-tested as a library, but no CLI command starts it. `cas search status`
@@ -426,6 +431,10 @@ and outside Git.
 ## Limits
 
 - Search and validation phases are not runnable from the CLI (see Status). Real execution has not been exercised against a live CAO.
+- A prompt may not exceed 8000 URL-encoded characters (the message travels in the query string).
+  This is a CAS limit, not a measured CAO limit; larger prompts are refused, not truncated.
+- Earlier real runs scored 0% because the task was never sent; task delivery is now implemented
+  but has not been exercised against a live CAO.
 - Cost is reported as unknown: no price table is configured.
 - CAO cannot enforce per-run token limits or tool policy, so strict budgets cannot be guaranteed on
   real runs. Mock mode enforces them.

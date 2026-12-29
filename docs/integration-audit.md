@@ -75,6 +75,14 @@ Paths are relative to each clone root. `CAO_API` = `src/cli_agent_orchestrator/a
 | 15 | Dependencies | CAO | verified | `pyproject.toml`: fastapi, fastmcp, mcp, pydantic >= 2.10.6, sqlalchemy, uvicorn, libtmux (`>=0.51.0,<0.62.1`), pyjwt, jinja2, pyyaml, others; **requires `tmux`** (`tmux-install.sh`); `uv.lock` present; Linux/macOS | `uv sync` in a throwaway copy, `tmux -V` | Run CAO as a separate process or container. Do **not** import CAO in the CAS process, and do not add CAO's dependency set to CAS. Talk HTTP only. Document tmux as a prerequisite. |
 | 16 | Dependencies | AAP | partial | `requirements.txt`, `pyproject.toml`, Flask, PostgreSQL, Docker, Traefik, SSH-managed servers, see `docs/DEPLOYMENT_GUIDE.md` | n/a | Heavy platform. Optional only, never required for CAS tests. |
 
+### 5.1 Addendum: `cao.terminal_input` (task delivery)
+
+| Capability | Backend | Status | Evidence | Validation command | CAS strategy |
+|---|---|---|---|---|---|
+| Terminal input | CAO | verified | `CAO_API` `POST /terminals/{terminal_id}/input`. Query parameters: `message` (required), `sender_id`, `orchestration_type`, `refuse_if_waiting` (optional). Returns JSON with `success` and a `dispatch_boundary`. Errors: 404 unknown terminal, 409 input blocked (identity not verified or terminal busy), 500 failure. Needs the write scope. | `curl -X POST "$CAO_URL/terminals/<id>/input?message=..."` (opt-in, real backend) | Deliver the task prompt and mailbox messages through terminal input. |
+
+Evidence level: this entry comes from static inspection of upstream `main` on 2026-12-29. It does **not** come from the pinned `cao_sha` (`ba4c4fc`), so the route may differ at that commit. Runtime behavior has not been exercised: no request was sent to a live CAO. The entry grants no capability flag, because none of the existing flags describes terminal input. Row 6 (agent communication) already names `POST /terminals/{id}/input` as the CAS mailbox transport and does not contradict this note, so it is unchanged.
+
 ## 6. Deviations from the specification
 
 1. **No AAP launch path.** The spec's preferred model ("AAP wraps CAO, call AAP for session creation") does not hold at this commit. CAS uses CAO for launch (spec fallback).

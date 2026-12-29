@@ -9,10 +9,13 @@ beyond the audited paths):
 * wait     ``GET /sessions/{name}/terminals`` then ``GET /terminals/{id}/output?mode=last``
 * cancel   ``POST /terminals/{id}/exit`` then ``DELETE /sessions/{name}``, polled until gone
 * reconcile ``GET /sessions/{name}/terminals`` (404 means the session is gone)
+* input    ``POST /terminals/{id}/input?message=...`` delivers the task prompt in ``launch``
+           and mailbox messages in ``send`` (audit entry ``cao.terminal_input``, from static
+           inspection of upstream main, not exercised against a live CAO)
 
-Not implemented, with explicit refusals (:class:`CapabilityRefused`): ``send`` (the
-terminal input schema is not in the audit), ``prepare_skill`` (profile schema must be read
-from CAO at runtime), enforced token limits and structured results (audit: partial).
+Not implemented, with explicit refusals (:class:`CapabilityRefused`): ``prepare_skill``
+(profile schema must be read from CAO at runtime), enforced token limits and structured results
+(audit: partial).
 
 CAO returns terminal text only. The result is accepted only from a CAS-imposed JSON
 envelope between ``CAS_RESULT_BEGIN <attempt_id>`` and ``CAS_RESULT_END <attempt_id>``
@@ -61,7 +64,39 @@ RESULT_END = "CAS_RESULT_END"
 # CAO messaging tools cannot be constrained to a CAS graph (audit row 6).
 FORBIDDEN_TOOLS = frozenset({"handoff", "assign", "assign_elastic", "send_message"})
 USAGE_MISSING_REASON = "not_exposed_by_runtime"
+# The terminal input ``message`` travels in the URL query string (upstream contract), so its
+# size is bounded by HTTP request-line limits of the server and any proxy. This is a
+# conservative CAS limit on the percent-encoded length of the ``message`` value, not a
+# measured CAO limit. Oversize messages are refused with CaoError, never truncated.
+MAX_INPUT_MESSAGE_ENCODED_CHARS = 8000
+# Attempts for a terminal input answered 409 (provider still starting or busy).
+DEFAULT_DELIVERY_ATTEMPTS = 5
+# Polls for the first terminal of a freshly created session.
+DEFAULT_TERMINAL_POLL_ATTEMPTS = 10
 _RAW_TAIL_CHARS = 2000
+
+
+def build_task_prompt(request: AgentRequest) -> str:
+    """Prompt for one attempt: the public task plus exact result-envelope instructions.
+
+    Only ``request.public_task`` (the PublicTaskView whitelist) is rendered. The envelope
+    format is the one ``extract_envelope`` and ``CaoRuntime._result_from_envelope`` accept.
+    """
+    attempt = request.attempt_id
+    task = json.dumps(request.public_task, sort_keys=True, ensure_ascii=False)
+    return (
+        "Solve the following task.\n"
+        f"TASK: {task}\n"
+        "When finished, print your final result exactly once, on one line, as: "
+        f"the word {RESULT_BEGIN}, a space, the attempt id {attempt}, "
+        "one JSON object, then "
+        f"the word {RESULT_END}, a space, the attempt id {attempt}. "
+        "Nothing may sit between the JSON object and either marker.\n"
+        f'The JSON object has "attempt_id": "{attempt}", "status": "completed" or "failed", '
+        '"output": an object holding your answer, and "artifact_refs": a list (may be empty). '
+        'For "failed" add "error": {"code": "...", "message": "..."}.\n'
+        "Never print the marker words anywhere else."
+    )
 
 
 class CapabilityRefused(Exception):
@@ -187,6 +222,8 @@ class CaoRuntime:
         redactor: Redactor | None = None,
         poll_interval_s: float = 1.0,
         cancel_poll_attempts: int = 10,
+        delivery_attempts: int = DEFAULT_DELIVERY_ATTEMPTS,
+        terminal_poll_attempts: int = DEFAULT_TERMINAL_POLL_ATTEMPTS,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -201,6 +238,8 @@ class CaoRuntime:
         self._redactor = redactor or Redactor()
         self._poll = poll_interval_s
         self._cancel_attempts = cancel_poll_attempts
+        self._delivery_attempts = max(1, delivery_attempts)
+        self._terminal_attempts = max(1, terminal_poll_attempts)
         self._sleep = sleep
         self._clock = clock
         self._now = now
@@ -254,6 +293,39 @@ class CaoRuntime:
         ):
             return [t["id"] for t in body]
         raise CaoProtocolError("unexpected terminals response shape; refusing to guess")
+
+    async def _deliver(self, terminal_id: str, text: str) -> None:
+        """Paste ``text`` into a terminal: ``POST /terminals/{id}/input?message=...``.
+
+        The caller redacts ``text``. A message whose encoded form exceeds
+        ``MAX_INPUT_MESSAGE_ENCODED_CHARS`` is refused, never truncated. A 409 (input blocked,
+        e.g. provider still starting) is retried with ``self._poll`` pauses, then fails.
+        """
+        self._require("cao.terminal_input", "terminal_input")
+        encoded = len(urllib.parse.quote_plus(text))
+        if encoded > MAX_INPUT_MESSAGE_ENCODED_CHARS:
+            raise CaoError(
+                f"terminal input message is {encoded} characters once URL-encoded, above the "
+                f"limit of {MAX_INPUT_MESSAGE_ENCODED_CHARS}; refusing to truncate"
+            )
+        path = f"/terminals/{urllib.parse.quote(terminal_id, safe='')}/input"
+        for attempt in range(self._delivery_attempts):
+            resp = await self._t.request("POST", path, {"message": text})
+            if resp.status == 409:
+                if attempt + 1 < self._delivery_attempts:
+                    await self._sleep(self._poll)
+                continue
+            if not 200 <= resp.status < 300:
+                raise CaoError(f"POST /terminals/{{id}}/input returned {resp.status}")
+            body = resp.body
+            if isinstance(body, dict) and body.get("success") is True:
+                return
+            raise CaoProtocolError(
+                "terminal input response lacks success=true; refusing to guess"
+            )
+        raise CaoError(
+            f"terminal input still blocked (409) after {self._delivery_attempts} attempts"
+        )
 
     async def _output(self, terminal_id: str) -> str:
         quoted = urllib.parse.quote(terminal_id, safe="")
@@ -345,6 +417,8 @@ class CaoRuntime:
                 "controlled_messaging",
                 f"CAO messaging tools cannot be constrained to the CAS graph: {banned}",
             )
+        # Fail fast, before any session exists, when the task cannot be delivered.
+        self._require("cao.terminal_input", "terminal_input")
         digest = hashlib.sha256(
             "\x1f".join((request.run_id, request.agent_id, request.idempotency_key)).encode()
         ).hexdigest()
@@ -370,13 +444,66 @@ class CaoRuntime:
             "agent.launched",
             {"provider": self._provider, "model": self._model_name(request)},
         )
-        return AgentHandle(external_session_id=name, cas_agent_id=request.agent_id)
+        handle = AgentHandle(external_session_id=name, cas_agent_id=request.agent_id)
+        try:
+            terminal_id = await self._first_terminal(s)
+            prompt = self._redactor.redact_text(build_task_prompt(request))
+            await self._deliver(terminal_id, prompt)
+        except BaseException:
+            # Do not leak a session that never received its task; a retry may relaunch.
+            try:
+                await self.cancel(handle, "task delivery failed")
+            except Exception:  # noqa: BLE001 - best effort, the original error is re-raised
+                pass
+            self._sessions.pop(name, None)
+            self._by_key.pop(request.idempotency_key, None)
+            raise
+        self._emit(
+            s,
+            "agent.task_sent",
+            {
+                "prompt_chars": len(prompt),
+                "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+            },
+        )
+        return handle
+
+    async def _first_terminal(self, s: _Session) -> str:
+        """First terminal of a new session, polling a bounded number of times."""
+        for attempt in range(self._terminal_attempts):
+            ids = await self._terminals(s.name)
+            if ids:
+                s.terminal_ids = ids
+                return ids[0]
+            if attempt + 1 < self._terminal_attempts:
+                await self._sleep(self._poll)
+        raise CaoError(
+            f"session {s.name} has no terminal after {self._terminal_attempts} attempts"
+        )
 
     async def send(self, handle: AgentHandle, message: AgentMessage) -> None:
-        raise CapabilityRefused(
-            "controlled_messaging",
-            "the terminal input schema is not in the integration audit; "
-            "CAS mailbox delivery over CAO is not verified",
+        """Paste the redacted message payload into the session's first terminal.
+
+        Only ``message.payload`` is delivered (no sender, edge or hash fields). The CAS engine
+        enforces the topology; CAO messaging tools stay forbidden.
+        """
+        s = self._session(handle)
+        if s.terminal_ids:
+            terminal_id = s.terminal_ids[0]
+        else:
+            ids = await self._terminals(s.name)
+            if not ids:
+                raise CaoError(f"session {s.name} has no terminal to receive the message")
+            s.terminal_ids = ids
+            terminal_id = ids[0]
+        text = self._redactor.redact_text(
+            json.dumps(message.payload, sort_keys=True, ensure_ascii=False, default=str)
+        )
+        await self._deliver(terminal_id, text)
+        self._emit(
+            s,
+            "agent.message_sent",
+            {"chars": len(text), "sha256": hashlib.sha256(text.encode()).hexdigest()},
         )
 
     async def wait(self, handle: AgentHandle, timeout_ms: int) -> AgentResult:

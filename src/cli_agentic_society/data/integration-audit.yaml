@@ -40,6 +40,17 @@ entries:
     status: verified
     evidence: mcp_server/server.py handoff, assign, send_message
     strategy: Forbid CAO messaging tools, use the CAS mailbox
+  - key: cao.terminal_input
+    backend: cao
+    status: verified
+    evidence: >-
+      Static inspection of upstream main on 2026-12-29 (not the pinned cao_sha):
+      src/cli_agent_orchestrator/api/main.py POST /terminals/{terminal_id}/input,
+      query params message (required), sender_id, orchestration_type, refuse_if_waiting;
+      JSON body with success and dispatch_boundary; 404 unknown terminal,
+      409 input blocked, 500 failure; write scope. Runtime behavior not yet exercised.
+    validation_command: curl -X POST "$CAO_URL/terminals/<id>/input?message=..."
+    strategy: Deliver the task prompt and mailbox messages through terminal input
   - key: cao.model
     backend: cao
     status: partial

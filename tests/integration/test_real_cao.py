@@ -17,7 +17,9 @@ starts with ``AC03 BLOCKED`` so the acceptance report records BLOCKED, never PAS
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
+import time
 from collections.abc import Coroutine, Iterator
 from typing import Any, NoReturn, TypeVar
 
@@ -39,6 +41,7 @@ from cli_agentic_society.runtime.cao import (
     CapabilityRefused,
     UrllibCaoTransport,
 )
+from cli_agentic_society.telemetry.redaction import Redactor
 
 REAL = os.environ.get("CAS_REAL_TESTS") == "1"
 pytestmark = [
@@ -54,6 +57,7 @@ TERMINAL = {
     ResultStatus.CANCELLED,
 }
 WAIT_MS = 20_000
+DELIVERY_WAIT_S = 20.0
 
 
 T = TypeVar("T")
@@ -186,6 +190,45 @@ def test_cleanup_leaves_no_sessions(env: Env) -> None:
     for h in handles:
         run(rt.cancel(h, "cleanup check"))
     assert not any(run(rt.reconcile(h)).exists for h in handles)
+
+
+def test_task_delivery_produces_terminal_output(env: Env) -> None:
+    """Launch one agent with a trivial public task and check that terminal output appears.
+
+    A valid result envelope is not required. The session is always cancelled in ``finally``.
+    On failure the raw output tail is logged after redaction.
+    """
+    rt = env.runtime()
+    skill = _skill("role_a", "1.0.0")
+    request = _request(skill, "delivery").model_copy(
+        update={"public_task": {"task": "Reply with the single word: ok"}}
+    )
+    run(rt.prepare_skill(skill))
+    handle = run(rt.launch(request))  # launch() delivers the task through terminal input
+    tail = ""
+    try:
+
+        async def poll_output() -> str:
+            deadline = time.monotonic() + DELIVERY_WAIT_S
+            text = ""
+            while True:
+                ids = await rt._terminals(handle.external_session_id) or []
+                text = "".join([await rt._output(tid) for tid in ids])
+                if text.strip() or time.monotonic() >= deadline:
+                    return text
+                await asyncio.sleep(1.0)
+
+        text = run(poll_output())
+        tail = Redactor().redact_text(text[-1000:])
+        assert text.strip(), "terminal output is empty after task delivery"
+    except BaseException:
+        logging.getLogger(__name__).error("raw terminal tail (redacted): %r", tail)
+        raise
+    finally:
+        try:
+            run(rt.cancel(handle, "delivery test cleanup"))
+        except Exception:  # noqa: BLE001 - cleanup must not mask the test result
+            logging.getLogger(__name__).warning("cleanup cancel failed", exc_info=True)
 
 
 def test_permissions_forbidden_tools_refused_before_launch(env: Env) -> None:

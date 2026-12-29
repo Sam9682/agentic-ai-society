@@ -53,6 +53,8 @@ class FakeTransport:
             if self.delete_removes:
                 self.sessions.discard(parts[2])
             return CaoResponse(200)
+        if method == "POST" and path.endswith("/input"):
+            return CaoResponse(200, {"success": True})
         return CaoResponse(200)
 
 
@@ -104,7 +106,7 @@ def test_launch_uses_audited_params_and_is_idempotent() -> None:
     rt = make(tr)
     h1 = run(rt.launch(req()))
     h2 = run(rt.launch(req()))
-    assert h1 == h2 and len([c for c in tr.calls if c[0] == "POST"]) == 1
+    assert h1 == h2 and len([c for c in tr.calls if c[:2] == ("POST", "/sessions")]) == 1
     params = tr.calls[0][2]
     assert params["agent_profile"] == "prof" and params["idempotency_key"] == "k1"
     assert set(params) <= {"agent_profile", "provider", "session_name", "working_directory",
@@ -119,9 +121,9 @@ def test_launch_refusals() -> None:
         run(rt.launch(req(skill="unknown")))
 
 
-def test_send_refused() -> None:
+def test_send_unknown_handle_raises() -> None:
     rt = make(FakeTransport())
-    with pytest.raises(CapabilityRefused):
+    with pytest.raises(KeyError):
         run(rt.send(AgentHandle(external_session_id="x", cas_agent_id="a"), None))  # type: ignore[arg-type]
 
 
@@ -136,7 +138,8 @@ def test_wait_parses_envelope_with_unavailable_usage() -> None:
     assert res.usage.missing_reasons["input_tokens"] == "not_exposed_by_runtime"
     assert run(rt.reconcile(h)).result == res
     events = run(_collect(rt, h))
-    assert [e.event_type for e in events] == ["agent.launched", "agent.completed"]
+    assert [e.event_type for e in events] == [
+        "agent.launched", "agent.task_sent", "agent.completed"]
 
 
 async def _collect(rt, h):
@@ -164,9 +167,9 @@ def test_wait_malformed_envelope_fails_with_redacted_text() -> None:
 
 def test_wait_unexpected_shape_refuses() -> None:
     tr = FakeTransport()
-    tr.terminals_body = {"weird": 1}
     rt = make(tr)
     h = run(rt.launch(req()))
+    tr.terminals_body = {"weird": 1}
     with pytest.raises(CaoProtocolError):
         run(rt.wait(h, 1000))
 

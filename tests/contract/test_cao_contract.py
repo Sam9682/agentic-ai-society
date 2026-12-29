@@ -73,7 +73,7 @@ def run(coro):
 
 
 def test_launch_params_match_fixture_schema() -> None:
-    tr = ReplayTransport("launch_request.json")
+    tr = ReplayTransport("launch_request.json", "terminals_list.json", "input_ok.json")
     run(runtime(tr).launch(request()))
     method, path, params = tr.calls[0]
     expected = fx("launch_request.json")
@@ -85,7 +85,8 @@ def test_launch_params_match_fixture_schema() -> None:
 
 
 def test_result_fixture_yields_completed_with_unavailable_usage() -> None:
-    tr = ReplayTransport("launch_request.json", "terminals_list.json", "output_result.json")
+    tr = ReplayTransport("launch_request.json", "terminals_list.json", "input_ok.json",
+                         "output_result.json")
     rt = runtime(tr)
     h = run(rt.launch(request()))
     res = run(rt.wait(h, 1000))
@@ -100,7 +101,8 @@ def test_result_fixture_yields_completed_with_unavailable_usage() -> None:
 
 
 def test_output_without_envelope_never_yields_answer() -> None:
-    tr = ReplayTransport("launch_request.json", "terminals_list.json", "output_no_envelope.json")
+    tr = ReplayTransport("launch_request.json", "terminals_list.json", "input_ok.json",
+                         "output_no_envelope.json")
     rt = runtime(tr)
     h = run(rt.launch(request()))
     res = run(rt.wait(h, 1000))
@@ -120,7 +122,7 @@ def test_cancel_sequence_from_fixtures() -> None:
                 return CaoResponse(f["status"], f["body"])
             return await super().request(method, path, params)
 
-    tr = Gone("launch_request.json", "terminals_list.json", "cancel_exit.json",
+    tr = Gone("launch_request.json", "terminals_list.json", "input_ok.json", "cancel_exit.json",
               "cancel_delete.json")  # terminals_gone is served explicitly after DELETE
     rt = runtime(tr)
     h = run(rt.launch(request()))
@@ -131,25 +133,30 @@ def test_cancel_sequence_from_fixtures() -> None:
     assert not state.exists and state.status == "cancelled"
 
 
-def test_message_is_refused_without_calling_cao() -> None:
-    """The audit has no terminal-input schema: send must refuse, not guess an endpoint."""
+def test_message_is_delivered_as_payload_only() -> None:
+    """send pastes only the payload through the audited terminal input route."""
     from datetime import UTC, datetime
 
     from cli_agentic_society.domain.runtime import AgentMessage
 
-    tr = ReplayTransport("launch_request.json")
+    tr = ReplayTransport("launch_request.json", "terminals_list.json", "input_ok.json")
     rt = runtime(tr)
     h = run(rt.launch(request()))
     n_calls = len(tr.calls)
     msg = AgentMessage(
         message_id="m1", sender="a1", recipient="a2", run_id="r", edge_id="e", sequence=0,
-        type="note", payload={}, created_at=datetime.now(UTC), size_bytes=2,
+        type="note", payload={"hello": "x"}, created_at=datetime.now(UTC), size_bytes=2,
         payload_hash="sha256:" + "0" * 64,
     )
-    with pytest.raises(cao.CapabilityRefused) as exc:
-        run(rt.send(h, msg))
-    assert exc.value.capability == "controlled_messaging"
-    assert len(tr.calls) == n_calls
+    run(rt.send(h, msg))
+    assert len(tr.calls) == n_calls + 1
+    method, path, params = tr.calls[-1]
+    assert (method, _norm(path)) == ("POST", "/terminals/{id}/input")
+    assert path == "/terminals/REDACTED_TERMINAL/input"
+    # the query carries only ``message`` and it is exactly the payload, no envelope fields
+    assert params == {"message": json.dumps({"hello": "x"})}
+    for leaked in ("m1", "a2", "sha256:", "edge"):
+        assert leaked not in params["message"]
 
 
 def test_fixtures_contain_no_secrets() -> None:
