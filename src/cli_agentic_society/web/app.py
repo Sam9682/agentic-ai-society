@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from cli_agentic_society import __version__
-from cli_agentic_society.config import ConfigError, load_config
+from cli_agentic_society.web import services
+from cli_agentic_society.web.routes import all_routers
 from cli_agentic_society.web.security import (
     generate_token,
     require_same_origin,
@@ -25,19 +26,6 @@ _NOT_BUILT_HTML = """<!doctype html>
 <code>npm run build</code> in <code>src/cli_agentic_society/web/frontend</code>.
 The API is available under <code>/api</code>.</p></body></html>
 """
-
-
-def _runtime_info(config_path: Path | None, override: str | None) -> dict[str, Any]:
-    """Runtime mode with provenance, or null with a reason. Never falls back silently."""
-    if override is not None:
-        return {"mode": override, "source": "override", "reason": None}
-    if config_path is None:
-        return {"mode": None, "source": None, "reason": "no config file given"}
-    try:
-        cfg = load_config(config_path)
-    except ConfigError as exc:
-        return {"mode": None, "source": None, "reason": str(exc)}
-    return {"mode": str(cfg.runtime), "source": "config", "reason": None}
 
 
 def create_app(
@@ -70,11 +58,13 @@ def create_app(
         state = request.app.state
         return {
             "version": __version__,
-            "runtime": _runtime_info(state.config_path, state.runtime_override),
+            "runtime": services.session_runtime(services.WebContext.from_state(state)).model_dump(),
             "workspace": str(state.workspace),
             "token_set": bool(state.token),
         }
 
+    for router in all_routers:
+        api.include_router(router)
     app.include_router(api)
 
     @app.get("/{path:path}", include_in_schema=False)

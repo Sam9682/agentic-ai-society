@@ -19,6 +19,10 @@ export interface RuntimeInfo {
   mode: string | null
   source: string | null
   reason: string | null
+  config_path?: string | null
+  config_is_example?: boolean
+  note?: string | null
+  fictitious?: boolean
 }
 
 export interface SessionInfo {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import { captureTokenFromLocation, getToken, setToken } from './auth'
 import { ApiError, request } from './api'
 import { useStore } from './store'
@@ -46,13 +46,15 @@ describe('MockBanner', () => {
     useStore.setState({ session: null })
     const { rerender } = render(<MockBanner />)
     expect(screen.queryByTestId('mock-banner')).toBeNull()
-    useStore.setState({
-      session: {
-        version: '0',
-        runtime: { mode: 'mock', source: 'override', reason: null },
-        workspace: '/w',
-        token_set: true,
-      },
+    act(() => {
+      useStore.setState({
+        session: {
+          version: '0',
+          runtime: { mode: 'mock', source: 'override', reason: null },
+          workspace: '/w',
+          token_set: true,
+        },
+      })
     })
     rerender(<MockBanner />)
     expect(screen.getByTestId('mock-banner')).toHaveTextContent(/fictitious/i)
