@@ -28,7 +28,7 @@ from typing import Annotated, Any, NoReturn
 
 import typer
 
-from cli_agentic_society import guide
+from cli_agentic_society import guide, ui
 from cli_agentic_society.bench import FAMILIES, generate_dataset, write_manifest
 from cli_agentic_society.config import Config, ConfigError, load_config
 from cli_agentic_society.data import AUDIT_PATH, data_path
@@ -70,12 +70,19 @@ DEFAULT_SKILLS_DIR = data_path("skills")
 app = typer.Typer(
     help="cli-agentic-society: experiments on organizations of agents.",
     no_args_is_help=True,
+    rich_markup_mode="rich",
 )
-skills_app = typer.Typer(help="Skill commands.", no_args_is_help=True)
-arch_app = typer.Typer(help="Architecture commands.", no_args_is_help=True)
-bench_app = typer.Typer(help="Benchmark commands.", no_args_is_help=True)
-exp_app = typer.Typer(help="Experiment commands.", no_args_is_help=True)
-search_app = typer.Typer(help="Search commands.", no_args_is_help=True)
+
+
+def _sub_app(help_text: str) -> typer.Typer:
+    return typer.Typer(help=help_text, no_args_is_help=True, rich_markup_mode="rich")
+
+
+skills_app = _sub_app("Skill commands.")
+arch_app = _sub_app("Architecture commands.")
+bench_app = _sub_app("Benchmark commands.")
+exp_app = _sub_app("Experiment commands.")
+search_app = _sub_app("Search commands.")
 app.add_typer(skills_app, name="skills")
 app.add_typer(arch_app, name="architectures")
 app.add_typer(bench_app, name="benchmark")
@@ -97,7 +104,7 @@ def main() -> None:
 
 
 def _fail(message: str, code: ExitCode) -> NoReturn:
-    typer.echo(f"error: {message}", err=True)
+    ui.print_error(message)
     raise typer.Exit(int(code))
 
 
@@ -108,10 +115,9 @@ def _config(path: Path, runtime: str | None = None) -> Config:
         elif PACKAGED_EXAMPLE_CONFIG.exists():
             path = PACKAGED_EXAMPLE_CONFIG
         if path != DEFAULT_CONFIG and runtime is None:
-            typer.echo(
-                f"note: {DEFAULT_CONFIG} not found, using the example config {path} "
-                "(runtime comes from that file; pass --runtime to choose explicitly)",
-                err=True,
+            ui.print_note(
+                f"{DEFAULT_CONFIG} not found, using the example config {path} "
+                "(runtime comes from that file; pass --runtime to choose explicitly)"
             )
     if runtime is not None and runtime not in {m.value for m in RuntimeMode}:
         _fail(f"unknown runtime {runtime!r} (use mock or real)", ExitCode.INVALID_CONFIG)
@@ -243,43 +249,83 @@ def doctor(
 ) -> None:
     """Offline preflight: config, audit gate, backend selection, skills and architectures."""
     cfg = _config(config, runtime)
-    problems = _doctor_checks(cfg, audit_path)
+    rows: list[tuple[str, str, str]] | None = [] if ui.is_rich() else None
+    try:
+        problems = _doctor_checks(cfg, audit_path, rows)
+    finally:
+        _print_doctor_table(rows)
     if problems:
         for p in problems:
-            typer.echo(f"problem: {p}", err=True)
+            ui.print_problem(p)
         raise typer.Exit(int(ExitCode.INVALID_CONFIG))
-    typer.echo("doctor: ok")
+    ui.print_line([("doctor: ", ""), ("ok", "bold green")])
 
 
-def _doctor_checks(cfg: Config, audit_path: Path) -> list[str]:
-    """Echo the preflight lines and return the problems found (empty when ok)."""
+def _print_doctor_table(rows: list[tuple[str, str, str]] | None) -> None:
+    if rows:
+        ui.print_table(
+            "Doctor",
+            ["check", "status", "detail"],
+            rows,
+            wrap=["detail"],
+            status_columns=["status"],
+        )
+
+
+def _doctor_line(
+    rows: list[tuple[str, str, str]] | None, check: str, status: str, detail: str, plain: str
+) -> None:
+    """Plain mode echoes ``plain`` unchanged; rich mode collects a table row."""
+    if rows is None:
+        if plain:
+            typer.echo(plain)
+    else:
+        rows.append((check, status, detail))
+
+
+def _doctor_checks(
+    cfg: Config, audit_path: Path, rows: list[tuple[str, str, str]] | None = None
+) -> list[str]:
+    """Report the preflight checks and return the problems found (empty when ok).
+
+    With ``rows`` (rich mode) the checks are appended as table rows; otherwise they are echoed.
+    """
     problems: list[str] = []
-    typer.echo(f"config: ok (runtime={cfg.runtime.value}, policy={cfg.policy.name})")
+    detail = f"runtime={cfg.runtime.value}, policy={cfg.policy.name}"
+    _doctor_line(rows, "config", "ok", detail, f"config: ok ({detail})")
     try:
         audit = load_audit(audit_path)
     except ConfigError as exc:
+        _doctor_line(rows, "audit", "problem", str(exc), "")
         _fail(str(exc), ExitCode.INVALID_CONFIG)
-    typer.echo(f"audit: g0={audit.g0.value}")
+    _doctor_line(rows, "audit", "ok", f"g0={audit.g0.value}", f"audit: g0={audit.g0.value}")
     try:
         selection = select_backend(cfg, audit)
     except BackendSelectionError as exc:
+        _doctor_line(rows, "backend", "problem", str(exc), "")
         _fail(str(exc), exc.exit_code)
-    typer.echo(f"backend: {selection.launch_backend.value}")
+    backend = selection.launch_backend.value
+    _doctor_line(rows, "backend", "ok", backend, f"backend: {backend}")
     for note in selection.notes:
-        typer.echo(f"note: {note}")
+        _doctor_line(rows, "note", "", note, f"note: {note}")
     try:
         registry = SkillRegistry(cfg.store.skills_dir).load()
-        typer.echo(f"skills: ok ({len(registry.names())})")
+        count = str(len(registry.names()))
+        _doctor_line(rows, "skills", "ok", count, f"skills: ok ({count})")
     except SkillLoadError as exc:
         problems.append(f"skills: {exc}")
+        _doctor_line(rows, "skills", "problem", str(exc), "")
         registry = None
     if registry is not None:
         catalog = _catalog(cfg, registry)
+        found: list[str] = []
         for path in sorted(cfg.store.architectures_dir.glob("*.yaml")):
             arch, errs = _validate_file(path, cfg, catalog)
             if arch is None or errs:
-                problems.extend(f"{path.name}: {e}" for e in errs)
-        typer.echo("architectures: checked")
+                found.extend(f"{path.name}: {e}" for e in errs)
+        problems.extend(found)
+        status = "problem" if found else "ok"
+        _doctor_line(rows, "architectures", status, "checked", "architectures: checked")
     return problems
 
 
@@ -292,8 +338,13 @@ def skills_list(
 ) -> None:
     """List catalogue skills with version and content hash."""
     registry = _registry(skills_dir)
-    for spec in registry.all():
-        typer.echo(f"{spec.name}\t{spec.version}\t{spec.content_hash}")
+    ui.print_table(
+        "Skills",
+        ["name", "version", "content hash"],
+        [(s.name, s.version, s.content_hash) for s in registry.all()],
+        plain_header=False,
+        fixed=["content hash"],
+    )
 
 
 @skills_app.command("show")
@@ -309,17 +360,21 @@ def skills_show(
             ExitCode.INVALID_CONFIG,
         )
     spec = registry.get(name)
-    typer.echo(f"name: {spec.name}")
-    typer.echo(f"version: {spec.version}")
-    typer.echo(f"content_hash: {spec.content_hash}")
-    typer.echo(f"source_commit: {spec.source_commit}")
-    typer.echo(f"path: {registry.path(name)}")
-    typer.echo(f"roles: {', '.join(spec.roles) or '-'}")
-    typer.echo(f"permissions: {', '.join(spec.permissions) or '-'}")
-    typer.echo(f"input_schema: {json.dumps(spec.input_schema, sort_keys=True)}")
-    typer.echo(f"output_schema: {json.dumps(spec.output_schema, sort_keys=True)}")
-    typer.echo("")
-    typer.echo(registry.body(name))
+    ui.print_kv(
+        f"Skill {spec.name}",
+        [
+            ("name", spec.name),
+            ("version", spec.version),
+            ("content_hash", spec.content_hash),
+            ("source_commit", spec.source_commit),
+            ("path", registry.path(name)),
+            ("roles", ", ".join(spec.roles) or "-"),
+            ("permissions", ", ".join(spec.permissions) or "-"),
+            ("input_schema", json.dumps(spec.input_schema, sort_keys=True)),
+            ("output_schema", json.dumps(spec.output_schema, sort_keys=True)),
+        ],
+    )
+    ui.print_panel("SKILL.md", registry.body(name))
 
 
 @skills_app.command("sync")
@@ -358,15 +413,35 @@ def architectures_validate(
     if not files:
         _fail("no architecture files found", ExitCode.INVALID_CONFIG)
     bad = 0
+    rich = ui.is_rich()
+    rows: list[tuple[str, str, str]] = []
+    details: list[str] = []
     for path in files:
         arch, errs = _validate_file(path, cfg, catalog)
         if arch is None or errs:
             bad += 1
-            typer.echo(f"INVALID\t{path}")
-            for e in errs:
-                typer.echo(f"  {e}", err=True)
+            if rich:
+                rows.append(("INVALID", str(path), ""))
+                details.extend(errs)
+            else:
+                typer.echo(f"INVALID\t{path}")
+                for e in errs:
+                    typer.echo(f"  {e}", err=True)
+        elif rich:
+            rows.append(("OK", str(path), canonical_hash(arch)))
         else:
             typer.echo(f"OK\t{path}\t{canonical_hash(arch)}")
+    if rich:
+        ui.print_table(
+            "Architecture validation",
+            ["status", "file", "hash"],
+            rows,
+            wrap=["file"],
+            fixed=["hash"],
+            status_columns=["status"],
+        )
+        for e in details:
+            typer.echo(f"  {e}", err=True)
     if bad:
         raise typer.Exit(int(ExitCode.INVALID_CONFIG))
 
@@ -380,12 +455,12 @@ def architectures_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
         typer.echo(f"no architecture files found in {cfg.store.architectures_dir}")
         return
     catalog = _catalog(cfg, _registry(cfg.store.skills_dir))
-    typer.echo("file\tname\tnodes\tcoordination\tstatus")
+    rows: list[tuple[str, str, str, str, str]] = []
     for path in files:
         arch, errs = _validate_file(path, cfg, catalog)
         if arch is None:
             status = "invalid: " + (errs[0].splitlines()[0] if errs else "load error")[:80]
-            typer.echo(f"{path.name}\t-\t-\t-\t{status}")
+            rows.append((path.name, "-", "-", "-", status))
             continue
         if errs:
             first = errs[0].splitlines()[0][:80]
@@ -393,9 +468,15 @@ def architectures_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
             status = f"invalid: {first}{extra}"
         else:
             status = "ok"
-        typer.echo(
-            f"{path.name}\t{arch.id}\t{len(arch.nodes)}\t{arch.coordination.kind}\t{status}"
-        )
+        rows.append((path.name, arch.id, str(len(arch.nodes)), arch.coordination.kind, status))
+    ui.print_table(
+        "Architectures",
+        ["file", "name", "nodes", "coordination", "status"],
+        rows,
+        right_align=["nodes"],
+        wrap=["status"],
+        status_columns=["status"],
+    )
 
 
 @arch_app.command("show")
@@ -464,7 +545,48 @@ def _build_and_write_plan(manifest: Path, cfg: Config) -> tuple[RunPlan, Path]:
     return plan, path
 
 
+def _echo_plan_rich(plan: RunPlan, path: Path) -> None:
+    ui.print_kv(
+        "Plan",
+        [
+            ("manifest", f"{plan.manifest_name} ({plan.kind})"),
+            ("runtime", plan.runtime),
+            ("tasks", len(plan.tasks)),
+            ("runs", f"{plan.total_runs} (max sessions {plan.max_sessions})"),
+            ("token ceiling", f"{plan.token_ceiling} ({plan.tokens_per_run} per run)"),
+            (
+                "cost",
+                ("unknown" if plan.estimated_cost is None else str(plan.estimated_cost))
+                + (f" ({plan.cost_reason})" if plan.cost_reason else ""),
+            ),
+            ("missing capabilities", ", ".join(plan.missing_capabilities) or "none"),
+            ("isolation", json.dumps(plan.isolation, sort_keys=True)),
+            ("artifact folder", plan.artifact_dir),
+            ("plan file", path),
+            ("plan hash", plan.plan_hash),
+        ],
+    )
+    if plan.fictitious:
+        typer.echo("note: mock runtime, data are fictitious")
+    if plan.phases:
+        ui.print_table(
+            "Phases",
+            ["phase", "candidates", "tasks", "replicates", "runs"],
+            [
+                (ph.name, ph.candidates, len(ph.task_ids), ph.replicates, ph.runs)
+                for ph in plan.phases
+            ],
+            right_align=["candidates", "tasks", "replicates", "runs"],
+        )
+    for b in plan.blockers:
+        typer.echo(f"blocker: {b}")
+    typer.echo("nothing was executed")
+
+
 def _echo_plan(plan: RunPlan, path: Path) -> None:
+    if ui.is_rich():
+        _echo_plan_rich(plan, path)
+        return
     typer.echo(f"plan: {plan.manifest_name} ({plan.kind}), runtime={plan.runtime}")
     if plan.fictitious:
         typer.echo("note: mock runtime, data are fictitious")
@@ -528,7 +650,34 @@ def experiment_run(
         _fail(f"stopped: {result.stop_reason}", ExitCode.BUDGET_OR_SECURITY_BLOCK)
 
 
+def _echo_run_result_rich(result: ExperimentResult) -> None:
+    if result.fictitious:
+        typer.echo("note: mock runtime, data are fictitious")
+    pairs: list[tuple[str, object]] = []
+    if result.rerun_of:
+        pairs.append(("rerun of", result.rerun_of))
+    pairs += [
+        ("experiment", f"{result.experiment_id} ({result.state})"),
+        ("plan hash", result.plan_hash),
+        ("execution", f"{result.executed_runs}/{result.planned_runs} runs"),
+        ("score", f"{result.successes}/{result.evaluated_runs} evaluated runs succeeded"),
+        ("tokens consumed", result.tokens_consumed),
+    ]
+    ui.print_kv("Result", pairs)
+    if result.run_states:
+        ui.print_table(
+            "Runs by state",
+            ["state", "count"],
+            sorted(result.run_states.items()),
+            right_align=["count"],
+            status_columns=["state"],
+        )
+
+
 def _echo_run_result(result: ExperimentResult) -> None:
+    if ui.is_rich():
+        _echo_run_result_rich(result)
+        return
     if result.fictitious:
         typer.echo("note: mock runtime, data are fictitious")
     if result.rerun_of:
@@ -549,10 +698,12 @@ def _is_interactive() -> bool:
 
 
 def _echo_step_list() -> None:
-    typer.echo("Guided run steps:")
+    ui.print_line([("Guided run steps:", "bold")])
     for number, name in enumerate(guide.STEP_NAMES, start=1):
-        mark = "  [spends budget]" if number in guide.SPENDS_BUDGET else ""
-        typer.echo(f"  {number}. {name}{mark}")
+        segments = [(f"  {number}. ", "cyan"), (name, "")]
+        if number in guide.SPENDS_BUDGET:
+            segments.append(("  [spends budget]", "bold yellow"))
+        ui.print_line(segments)
 
 
 _PREREQUISITES = (
@@ -569,7 +720,12 @@ def _step_result(
     code: ExitCode = ExitCode.OK,
 ) -> guide.StepResult:
     name = guide.STEP_NAMES[number - 1]
-    typer.echo(f"step {number} ({name}): {outcome.value}")
+    ui.print_line(
+        [
+            (f"step {number} ({name}): ", ""),
+            (outcome.value, "bold " + ui.status_style(outcome.value)),
+        ]
+    )
     return guide.StepResult(number, name, outcome, code, message)
 
 
@@ -763,7 +919,7 @@ def experiment_launch(
                     4, guide.StepOutcome.FAILED, "preflight check failed", _exit_code(exc)
                 )
             for problem in problems:
-                typer.echo(f"problem: {problem}", err=True)
+                ui.print_problem(problem)
             if problems:
                 return _step_result(
                     4,
@@ -820,7 +976,7 @@ def experiment_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
         typer.echo(f"no experiments found (store: {cfg.store.db_path})")
         return
     header = ("EXPERIMENT_ID", "NAME", "STATE", "CREATED", "RUNS")
-    table = [header]
+    table: list[tuple[str, ...]] = []
     for r in rows:
         runs = r["runs"]
         detail = ", ".join(f"{k}={v}" for k, v in sorted(runs.items()))
@@ -828,9 +984,15 @@ def experiment_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
             (r["experiment_id"], r["name"], r["state"], r["created_at"],
              f"{sum(runs.values())} ({detail})" if runs else "0")
         )
-    widths = [max(len(row[i]) for row in table) for i in range(len(header))]
-    for row in table:
-        typer.echo("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip())
+    ui.print_table(
+        "Experiments",
+        header,
+        table,
+        plain_aligned=True,
+        fixed=["EXPERIMENT_ID", "STATE", "RUNS"],
+        wrap=["NAME"],
+        status_columns=["STATE"],
+    )
 
 
 def _stored_record(runs_dir: Path, experiment_id: str, manifest_json: str | None) -> dict[str, Any]:
@@ -848,6 +1010,142 @@ def _stored_record(runs_dir: Path, experiment_id: str, manifest_json: str | None
     return data if isinstance(data, dict) else {}
 def _show_value(value: Any) -> str:
     return "null" if value is None else str(value)
+
+
+def _show_rich(
+    cfg: Config,
+    exp: dict[str, Any],
+    record: dict[str, Any],
+    manifest: dict[str, Any],
+    plan: dict[str, Any],
+) -> None:
+    """Rich rendering of ``experiment show``: one panel or table per section."""
+    sv = _show_value
+    runtime = exp["runtime_mode"]
+    header: list[tuple[str, object]] = [
+        ("experiment", exp["experiment_id"]),
+        ("state", exp["state"]),
+        ("created", exp["created_at"]),
+        ("updated", exp["updated_at"]),
+        ("manifest", exp["name"]),
+        ("kind", sv(manifest.get("kind") or plan.get("kind"))),
+        ("seed", sv(manifest.get("seed"))),
+        ("manifest hash", sv(exp["manifest_hash"])),
+        ("plan hash", sv(exp["plan_hash"])),
+        ("dataset", sv(manifest.get("dataset"))),
+        ("runtime", runtime),
+        ("fictitious", str(exp["fictitious"]).lower()),
+    ]
+    if record.get("rerun_of"):
+        header.append(("rerun of", record["rerun_of"]))
+    ui.print_kv("Experiment", header)
+    if runtime == "mock":
+        typer.echo("note: mock runtime, data are fictitious")
+    versions = plan.get("versions") or {}
+    isolation = plan.get("isolation") or {}
+    policy: list[tuple[str, object]] = [
+        ("policy", sv(versions.get("policy"))),
+        ("comparability", exp["comparability"]),
+    ]
+    if isolation:
+        policy.append(("isolation", ", ".join(f"{k}={v}" for k, v in sorted(isolation.items()))))
+    if plan.get("missing_capabilities"):
+        policy.append(("missing capabilities", ", ".join(plan["missing_capabilities"])))
+    if plan.get("blockers"):
+        policy.append(("blockers", "; ".join(plan["blockers"])))
+    ui.print_kv("Policy", policy)
+    phases = plan.get("phases") or []
+    if phases:
+        ui.print_table(
+            "Phases",
+            ["phase", "architectures", "tasks", "replicates", "runs", "token ceiling"],
+            [
+                (
+                    sv(ph.get("name")),
+                    ", ".join(ph.get("architectures") or [])
+                    or f"{ph.get('candidates', 0)} candidates",
+                    len(ph.get("task_ids") or []),
+                    sv(ph.get("replicates")),
+                    sv(ph.get("runs")),
+                    sv(ph.get("token_ceiling")),
+                )
+                for ph in phases
+            ],
+            right_align=["tasks", "replicates", "runs", "token ceiling"],
+            wrap=["architectures"],
+        )
+        task_ids = [
+            (sv(ph.get("name")), ", ".join(ph["task_ids"])) for ph in phases if ph.get("task_ids")
+        ]
+        if task_ids:
+            ui.print_kv("Task ids", task_ids)
+    else:
+        ui.print_kv("Phases", [("phases", 0)])
+    runs = exp["runs"]
+    ui.print_table(
+        f"Runs (planned: {sv(plan.get('total_runs'))}, stored: {sum(runs.values())})",
+        ["state", "count"],
+        [(k, v) for k, v in sorted(runs.items())] or [("null", 0)],
+        right_align=["count"],
+        status_columns=["state"],
+    )
+    cost = plan.get("estimated_cost")
+    reason = plan.get("cost_reason")
+    ui.print_kv(
+        "Budget (planned limits)",
+        [
+            ("tokens per run", sv(plan.get("tokens_per_run"))),
+            ("token ceiling", sv(plan.get("token_ceiling"))),
+            ("max sessions", sv(plan.get("max_sessions"))),
+            (
+                "estimated cost",
+                sv(cost)
+                + (f" (reason: {reason})" if cost is None else " (estimate, not measured)"),
+            ),
+        ],
+    )
+    synthetic = "; synthetic mock values" if runtime == "mock" else ""
+    if exp["ledger"]:
+        ui.print_table(
+            f"Budget ledger (accounted by the budget controller{synthetic})",
+            ["dimension", "reserved", "consumed", "released"],
+            [(r["dimension"], r["reserved"], r["consumed"], r["released"]) for r in exp["ledger"]],
+            right_align=["reserved", "consumed", "released"],
+        )
+    else:
+        ui.print_kv("Budget ledger", [("ledger", "null (no ledger entries)")])
+    if exp["usage"]:
+        ui.print_table(
+            "Usage records",
+            ["provenance", "records", "input_tokens", "output_tokens", "cost_real",
+             "cost_estimated"],
+            [
+                (r["provenance"], r["records"], sv(r["input_tokens"]), sv(r["output_tokens"]),
+                 sv(r["cost_real"]), sv(r["cost_estimated"]))
+                for r in exp["usage"]
+            ],
+            right_align=["records", "input_tokens", "output_tokens", "cost_real",
+                         "cost_estimated"],
+        )
+    else:
+        ui.print_kv(
+            "Usage records",
+            [("usage", "null (reason: no usage records stored for this experiment)")],
+        )
+    missing = sorted(exp["usage_missing_reasons"].items())
+    if missing:
+        ui.print_kv("Not measured", [(n, f"reason: {why}") for n, why in missing])
+    artifact = plan.get("artifact_dir")
+    note = "" if artifact is None or Path(str(artifact)).is_dir() else " (not found)"
+    ui.print_kv(
+        "Paths",
+        [
+            ("artifact dir", sv(artifact) + note),
+            ("events dir", cfg.store.runs_dir / exp["experiment_id"]),
+        ],
+    )
+
+
 @exp_app.command("show")
 def experiment_show(
     experiment_id: Annotated[str, typer.Argument()],
@@ -864,6 +1162,9 @@ def experiment_show(
     plan = record.get("plan") or {}
     echo = typer.echo
     runtime = exp["runtime_mode"]
+    if ui.is_rich():
+        _show_rich(cfg, exp, record, manifest, plan)
+        return
     echo(f"experiment: {exp['experiment_id']}")
     echo(f"state: {exp['state']}")
     echo(f"created: {exp['created_at']}  updated: {exp['updated_at']}")
@@ -941,6 +1242,24 @@ def experiment_status(
             "SELECT state, COUNT(*) AS n FROM runs WHERE experiment_id = ? GROUP BY state",
             (experiment_id,),
         )
+        if ui.is_rich():
+            ui.print_kv(
+                "Experiment status",
+                [
+                    ("experiment", experiment_id),
+                    ("state", exp["state"]),
+                    ("runtime", exp["runtime_mode"]),
+                    ("fictitious", str(bool(exp["fictitious"])).lower()),
+                ],
+            )
+            ui.print_table(
+                "Runs by state",
+                ["state", "count"],
+                [(r["state"], r["n"]) for r in runs] or [("null", 0)],
+                right_align=["count"],
+                status_columns=["state"],
+            )
+            return
         _echo_json(
             {
                 "experiment_id": experiment_id,

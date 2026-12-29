@@ -383,6 +383,11 @@ The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) an
 | `cas experiment cleanup [--apply]` | Delete artifacts older than `store.retention_days` |
 | `cas search status <id>` | Candidate counts by method and status |
 
+**Output.** In a terminal, `cas` prints colors and bordered tables. When output is piped or
+redirected it prints plain tab-separated text, so scripts keep working. `NO_COLOR=1` or
+`TERM=dumb` forces plain output. `CAS_FORCE_COLOR=1` forces the rich output (for screenshots
+and tests).
+
 Exit codes: 0 ok, 2 invalid config or unknown id, 3 preflight blocked, 4 budget or security block
 (including real mode without `--confirm`), 5 runtime error, 6 interrupted.
 
