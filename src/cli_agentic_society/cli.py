@@ -7,24 +7,40 @@ Nothing here starts a real run on import or install. The runtime mode is read fr
 
 ``experiment plan`` (16.2), ``run``/``report`` (16.3) and ``cancel``/``resume``/``cleanup``
 (16.4) are wired.
+
+``experiment launch`` is the guided, interactive command. It walks the operator through
+prerequisites, config, environment, preflight, plan, run and post-run steps, reusing the
+``doctor``, ``experiment plan`` and ``experiment run`` logic. A real run still requires the
+operator to type the plan hash, and it never falls back to the mock runtime.
 """
 from __future__ import annotations
 
 import json
+import os
+import shlex
 import sqlite3
+import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
 import typer
 
+from cli_agentic_society import guide
 from cli_agentic_society.bench import FAMILIES, generate_dataset, write_manifest
 from cli_agentic_society.config import Config, ConfigError, load_config
 from cli_agentic_society.domain.architecture import Architecture, Limits
-from cli_agentic_society.engine.experiment import ExperimentError, ExperimentManager
+from cli_agentic_society.domain.plan import RunPlan
+from cli_agentic_society.engine.experiment import (
+    ExperimentError,
+    ExperimentManager,
+    ExperimentResult,
+)
 from cli_agentic_society.engine.planner import (
     PlanBudgetError,
     PlanError,
     build_plan,
+    load_manifest,
     write_plan,
 )
 from cli_agentic_society.engine.recovery import (
@@ -158,6 +174,16 @@ def doctor(
 ) -> None:
     """Offline preflight: config, audit gate, backend selection, skills and architectures."""
     cfg = _config(config, runtime)
+    problems = _doctor_checks(cfg, audit_path)
+    if problems:
+        for p in problems:
+            typer.echo(f"problem: {p}", err=True)
+        raise typer.Exit(int(ExitCode.INVALID_CONFIG))
+    typer.echo("doctor: ok")
+
+
+def _doctor_checks(cfg: Config, audit_path: Path) -> list[str]:
+    """Echo the preflight lines and return the problems found (empty when ok)."""
     problems: list[str] = []
     typer.echo(f"config: ok (runtime={cfg.runtime.value}, policy={cfg.policy.name})")
     try:
@@ -185,11 +211,7 @@ def doctor(
             if arch is None or errs:
                 problems.extend(f"{path.name}: {e}" for e in errs)
         typer.echo("architectures: checked")
-    if problems:
-        for p in problems:
-            typer.echo(f"problem: {p}", err=True)
-        raise typer.Exit(int(ExitCode.INVALID_CONFIG))
-    typer.echo("doctor: ok")
+    return problems
 
 
 # ---- skills ------------------------------------------------------------------------------
@@ -302,6 +324,12 @@ def experiment_plan(
     cfg = _config(config, runtime)
     if not manifest.exists():
         _fail(f"manifest not found: {manifest}", ExitCode.INVALID_CONFIG)
+    plan, path = _build_and_write_plan(manifest, cfg)
+    _echo_plan(plan, path)
+
+
+def _build_and_write_plan(manifest: Path, cfg: Config) -> tuple[RunPlan, Path]:
+    """Build and persist the plan, mapping errors to exit codes. Returns (plan, plan file)."""
     try:
         plan = build_plan(manifest, cfg)
         path = write_plan(plan)
@@ -311,6 +339,10 @@ def experiment_plan(
         _fail(str(exc), ExitCode.INVALID_CONFIG)
     except OSError as exc:
         _fail(f"cannot write plan: {exc}", ExitCode.RUNTIME_ERROR)
+    return plan, path
+
+
+def _echo_plan(plan: RunPlan, path: Path) -> None:
     typer.echo(f"plan: {plan.manifest_name} ({plan.kind}), runtime={plan.runtime}")
     if plan.fictitious:
         typer.echo("note: mock runtime, data are fictitious")
@@ -369,6 +401,12 @@ def experiment_run(
             _fail(str(exc), exc.exit_code)
         except OSError as exc:
             _fail(str(exc), ExitCode.RUNTIME_ERROR)
+    _echo_run_result(result)
+    if result.stop_reason:
+        _fail(f"stopped: {result.stop_reason}", ExitCode.BUDGET_OR_SECURITY_BLOCK)
+
+
+def _echo_run_result(result: ExperimentResult) -> None:
     if result.fictitious:
         typer.echo("note: mock runtime, data are fictitious")
     if result.rerun_of:
@@ -381,8 +419,274 @@ def experiment_run(
     )
     typer.echo(f"score: {result.successes}/{result.evaluated_runs} evaluated runs succeeded")
     typer.echo(f"tokens consumed: {result.tokens_consumed}")
+
+
+def _is_interactive() -> bool:
+    """True when both stdin and stdout are terminals. Tests monkeypatch this single function."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _echo_step_list() -> None:
+    typer.echo("Guided run steps:")
+    for number, name in enumerate(guide.STEP_NAMES, start=1):
+        mark = "  [spends budget]" if number in guide.SPENDS_BUDGET else ""
+        typer.echo(f"  {number}. {name}{mark}")
+
+
+_PREREQUISITES = (
+    "CAO server is running",
+    "CAS skills are installed as CAO profiles",
+    "provider credentials are configured in CAO",
+)
+
+
+def _step_result(
+    number: int,
+    outcome: guide.StepOutcome,
+    message: str = "",
+    code: ExitCode = ExitCode.OK,
+) -> guide.StepResult:
+    name = guide.STEP_NAMES[number - 1]
+    typer.echo(f"step {number} ({name}): {outcome.value}")
+    return guide.StepResult(number, name, outcome, code, message)
+
+
+def _exit_code(exc: typer.Exit) -> ExitCode:
+    return ExitCode(exc.exit_code)
+
+
+def _launch_declined(number: int) -> NoReturn:
+    typer.echo(f"cancelled by the operator at step {number} ({guide.STEP_NAMES[number - 1]})")
+    raise typer.Exit(int(ExitCode.OK))
+
+
+def _launch_prerequisites(real: bool) -> guide.StepResult:
+    typer.echo("\nStep 1: prerequisites")
+    if not real:
+        typer.echo("mock runtime: prerequisites check skipped")
+        typer.echo("note: mock runtime, data are fictitious")
+        return _step_result(1, guide.StepOutcome.SKIPPED)
+    typer.echo("Confirm each external prerequisite:")
+    for item in _PREREQUISITES:
+        if not typer.confirm(f"  {item}?", default=False):
+            _launch_declined(1)
+    return _step_result(1, guide.StepOutcome.PASSED)
+
+
+def _launch_config(cfg: Config, manifest: Path) -> guide.StepResult:
+    typer.echo("\nStep 2: configuration")
+    typer.echo(f"config: ok (runtime={cfg.runtime.value}, policy={cfg.policy.name})")
+    fail = guide.StepOutcome.FAILED
+    if cfg.runtime is not RuntimeMode.REAL:
+        typer.echo("mock runtime: cao section check skipped")
+        typer.echo("note: mock runtime, data are fictitious")
+        return _step_result(2, guide.StepOutcome.PASSED)
+    if cfg.cao is None:
+        return _step_result(2, fail, "config has no `cao` section", ExitCode.INVALID_CONFIG)
+    try:
+        parsed, _ = load_manifest(manifest)
+        archs = [
+            load(cfg.store.architectures_dir / name)
+            for phase in parsed.phases
+            for name in phase.architectures
+        ]
+    except (PlanError, ArchitectureLoadError) as exc:
+        return _step_result(2, fail, str(exc), ExitCode.INVALID_CONFIG)
+    used = sorted(guide.used_skills(archs))
+    missing = set(guide.missing_profiles(used, cfg.cao.profiles))
+    typer.echo("skills used by the manifest:")
+    for skill in used:
+        typer.echo(f"  {skill}: {'MISSING in cao.profiles' if skill in missing else 'ok'}")
+    if missing:
+        return _step_result(
+            2,
+            fail,
+            "no cao.profiles entry for: " + ", ".join(sorted(missing)),
+            ExitCode.INVALID_CONFIG,
+        )
+    try:
+        select_backend(cfg, load_audit(DEFAULT_AUDIT))
+    except ConfigError as exc:
+        return _step_result(2, fail, str(exc), ExitCode.INVALID_CONFIG)
+    except BackendSelectionError as exc:
+        return _step_result(2, fail, str(exc), exc.exit_code)
+    return _step_result(2, guide.StepOutcome.PASSED)
+
+
+def _launch_environment(real: bool) -> guide.StepResult:
+    typer.echo("\nStep 3: environment")
+    if not real:
+        typer.echo("mock runtime: environment check skipped")
+        typer.echo("note: mock runtime, data are fictitious")
+        return _step_result(3, guide.StepOutcome.SKIPPED)
+    url, error = guide.check_base_url(os.environ.get("CAO_BASE_URL"))
+    typer.echo(guide.describe_token(os.environ))
+    if url is None:
+        return _step_result(3, guide.StepOutcome.FAILED, error or "", ExitCode.INVALID_CONFIG)
+    typer.echo(f"CAO_BASE_URL: {url}")
+    return _step_result(3, guide.StepOutcome.PASSED)
+
+
+def _launch_run(cfg: Config, manifest: Path, launched: dict[str, Any]) -> guide.StepResult:
+    """Step 6: obtain approval, then run with the plan hash. Never switches runtime."""
+    fail = guide.StepOutcome.FAILED
+    typer.echo("\nStep 6: run")
+    plan_hash = str(launched["plan_hash"])
+    plan: RunPlan = launched["plan"]
+    if cfg.runtime is RuntimeMode.REAL:
+        typer.echo(f"plan hash: {plan_hash}")
+        typer.echo(f"token ceiling: {plan.token_ceiling}")
+        typer.echo("WARNING: this run spends real budget and cannot be undone.")
+        typed = typer.prompt("Type the plan hash to approve the run")
+        if not guide.approval_matches(typed, plan_hash):
+            return _step_result(
+                6,
+                fail,
+                "typed value does not match the plan hash; nothing was run",
+                ExitCode.BUDGET_OR_SECURITY_BLOCK,
+            )
+    else:
+        typer.echo("note: mock runtime, data are fictitious")
+        if not typer.confirm("Run the experiment now?", default=False):
+            _launch_declined(6)
+    catalog = _catalog(cfg, _registry(cfg.store.skills_dir))
+    try:
+        store = Store(cfg.store.db_path, cfg.store.runs_dir, cfg.store.hidden_tests_dir)
+    except Exception as exc:
+        return _step_result(6, fail, f"cannot open store: {exc}", ExitCode.RUNTIME_ERROR)
+    factory = build_runtime_factory(cfg) if cfg.runtime is RuntimeMode.REAL else None
+    with store:
+        manager = ExperimentManager(
+            cfg,
+            store,
+            validator=lambda a: [
+                str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))
+            ],
+            runtime_factory=factory,
+        )
+        try:
+            result = manager.run(manifest, plan_hash=plan_hash, confirm=True)
+        except ExperimentError as exc:
+            return _step_result(6, fail, str(exc), exc.exit_code)
+        except OSError as exc:
+            return _step_result(6, fail, str(exc), ExitCode.RUNTIME_ERROR)
+    _echo_run_result(result)
+    launched["experiment_id"] = result.experiment_id
     if result.stop_reason:
-        _fail(f"stopped: {result.stop_reason}", ExitCode.BUDGET_OR_SECURITY_BLOCK)
+        return _step_result(
+            6,
+            fail,
+            f"stopped: {result.stop_reason}",
+            ExitCode.BUDGET_OR_SECURITY_BLOCK,
+        )
+    return _step_result(6, guide.StepOutcome.PASSED)
+
+
+def _launch_next(cfg: Config, config: Path, manifest: Path, experiment_id: str) -> None:
+    """Step 7: print follow-up commands, offer the report, note unmeasured usage in real mode."""
+    typer.echo("\nStep 7: post-run")
+    real = cfg.runtime is RuntimeMode.REAL
+    cfg_opt = f"--config {shlex.quote(str(config))}"
+    resume = f"cas experiment resume {experiment_id} --manifest {shlex.quote(str(manifest))}"
+    if real:
+        resume += " --confirm"
+    typer.echo("next commands:")
+    typer.echo(f"  status:  cas experiment status {experiment_id} {cfg_opt}")
+    typer.echo(f"  report:  cas experiment report {experiment_id} {cfg_opt}")
+    typer.echo(f"  export:  cas experiment export {experiment_id} {cfg_opt}")
+    typer.echo(f"  cancel:  cas experiment cancel {experiment_id} {cfg_opt}")
+    typer.echo(f"  resume:  {resume} {cfg_opt}")
+    if real:
+        typer.echo(
+            "usage: token usage and cost are null (reason: CAS has no measured source "
+            "for them from CAO); they are not measured"
+        )
+    if typer.confirm("Build the report now?", default=False):
+        _write_report(cfg, experiment_id, None)
+    _step_result(7, guide.StepOutcome.PASSED)
+
+
+@exp_app.command("launch")
+def experiment_launch(
+    manifest: Annotated[Path, typer.Argument(help="Experiment manifest.")],
+    config: ConfigOpt = DEFAULT_CONFIG,
+    runtime: RuntimeOpt = None,
+) -> None:
+    """Guided, interactive run: checks, plan, hash approval, run, next commands."""
+    if not manifest.exists():
+        _fail(f"manifest not found: {manifest}", ExitCode.INVALID_CONFIG)
+    if not _is_interactive():
+        _fail(
+            "launch is interactive and needs a terminal; "
+            "use `experiment plan` then `experiment run --confirm --plan-hash` in scripts",
+            ExitCode.INVALID_CONFIG,
+        )
+    try:
+        # The runtime is fixed here and never changed by later steps.
+        cfg = _config(config, runtime)
+        typer.echo(f"manifest: {manifest}")
+        typer.echo(f"runtime: {cfg.runtime.value}")
+        _echo_step_list()
+        real = cfg.runtime is RuntimeMode.REAL
+        # Plan and hash produced by step 5, read by step 6.
+        launched: dict[str, Any] = {}
+
+        def preflight() -> guide.StepResult:
+            typer.echo("\nStep 4: preflight")
+            try:
+                problems = _doctor_checks(cfg, DEFAULT_AUDIT)
+            except typer.Exit as exc:
+                # The failed check already printed its error.
+                return _step_result(
+                    4, guide.StepOutcome.FAILED, "preflight check failed", _exit_code(exc)
+                )
+            for problem in problems:
+                typer.echo(f"problem: {problem}", err=True)
+            if problems:
+                return _step_result(
+                    4,
+                    guide.StepOutcome.FAILED,
+                    f"{len(problems)} problem(s)",
+                    ExitCode.INVALID_CONFIG,
+                )
+            return _step_result(4, guide.StepOutcome.PASSED)
+
+        def plan_step() -> guide.StepResult:
+            typer.echo("\nStep 5: plan (nothing is executed)")
+            try:
+                plan, path = _build_and_write_plan(manifest, cfg)
+            except typer.Exit as exc:
+                return _step_result(5, guide.StepOutcome.FAILED, "plan failed", _exit_code(exc))
+            _echo_plan(plan, path)
+            launched["plan"] = plan
+            launched["plan_hash"] = plan.plan_hash
+            if plan.blockers:
+                return _step_result(
+                    5,
+                    guide.StepOutcome.FAILED,
+                    f"plan has {len(plan.blockers)} blocker(s)",
+                    ExitCode.BUDGET_OR_SECURITY_BLOCK,
+                )
+            return _step_result(5, guide.StepOutcome.PASSED)
+
+        steps: list[Callable[[], guide.StepResult]] = [
+            lambda: _launch_prerequisites(real),
+            lambda: _launch_config(cfg, manifest),
+            lambda: _launch_environment(real),
+            preflight,
+            plan_step,
+            lambda: _launch_run(cfg, manifest, launched),
+        ]
+        results = guide.run_steps(steps)
+        experiment_id = launched.get("experiment_id")
+        if experiment_id:
+            _launch_next(cfg, config, manifest, str(experiment_id))
+    except (KeyboardInterrupt, typer.Abort):
+        typer.echo("interrupted", err=True)
+        raise typer.Exit(int(ExitCode.INTERRUPTED)) from None
+    failed = next((r for r in results if r.outcome is guide.StepOutcome.FAILED), None)
+    if failed is not None:
+        _fail(f"step {failed.step} ({failed.name}) failed: {failed.message}", failed.exit_code)
 
 
 @exp_app.command("status")
@@ -539,9 +843,13 @@ def experiment_report(
     dest: Annotated[Path | None, typer.Option("--dest")] = None,
 ) -> None:
     """Write report.json, CSV files and the static dashboard from stored data."""
+    _write_report(_config(config), experiment_id, dest)
+
+
+def _write_report(cfg: Config, experiment_id: str, dest: Path | None) -> None:
+    """Build and print the report; shared by `experiment report` and the guided run."""
     from cli_agentic_society.reports import ReportBuilder, ReportError
 
-    cfg = _config(config)
     target = dest or cfg.store.runs_dir / experiment_id / "report"
     with _open_store(cfg) as store:
         _require_experiment(store, experiment_id)

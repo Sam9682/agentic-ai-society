@@ -571,9 +571,9 @@ Implémenter les **commandes CAS suivantes** (cible CLI, pas syntaxe CAO). Nom d
 
 ```bash
 # Installation locale après création du projet
-python -m venv .venv
-source .venv/bin/activate
-pip install -e '.[dev]'
+uv sync
+uv sync --extra dev
+uv run cas --help
 
 # Diagnostic des dépendances et capacités réelles ; sans agent
 cas doctor --config config/local.yaml

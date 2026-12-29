@@ -10,6 +10,9 @@ architecture search, the experimental protocol, cognitive policies, instrumentat
 - **Works offline, in mock mode:** manifests and skills validation, benchmark generation, run
   planning, the mock experiment run, status, report, export, cancel, resume, cleanup.
   All data produced in mock mode is fictitious and labeled as such.
+- **Guided launch:** `cas experiment launch <manifest>` is an interactive command that walks through
+  prerequisites, config, environment, preflight, plan and a confirmed run. It reuses `doctor`,
+  `experiment plan` and `experiment run`, and a real run still needs the typed plan hash.
 - **Real mode is wired to CAO but has not been run against a live server.** `cas experiment run
   --runtime real` builds a `CaoRuntime` from the `cao:` config section and the `CAO_BASE_URL` /
   `CAO_API_TOKEN` environment variables (`runtime/factory.py`). It is covered by unit and contract
@@ -29,17 +32,18 @@ architecture search, the experimental protocol, cognitive policies, instrumentat
 
 ## Install
 
-Requires Python 3.11 or later. Verified on Python 3.14.4 (Linux/WSL) from a clean copy of the
-tracked files:
+CAS is installed with [uv](https://docs.astral.sh/uv/). It requires Python 3.11 or later. If no
+suitable interpreter is found, uv downloads and provisions one.
 
 ```bash
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.lock      # pinned versions
-pip install -e . --no-deps
-cas --help
+uv sync                  # creates .venv, installs CAS and its locked runtime dependencies
+uv sync --extra dev      # also installs ruff, mypy, pytest and hypothesis
+uv run cas --help        # run cas inside the project environment
+uv tool install .        # or install the cas command on your PATH
 ```
 
-For development tools (ruff, mypy, pytest, hypothesis): `pip install -e ".[dev]"`.
+`uv.lock` is the authoritative source of pinned versions. `requirements.lock` is kept as a
+secondary file for pip users only and may lag behind `uv.lock`.
 
 ## Run the mock smoke experiment
 
@@ -166,6 +170,30 @@ The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) an
 
 A real run launches agent sessions through CAO and spends model budget. CAS never falls back to
 mock: if something is missing, the command stops with an error and an exit code instead.
+
+### Guided run
+
+`cas experiment launch` walks you through the steps below in a fixed order: prerequisites,
+configuration, environment, preflight, plan, confirmed run and post-run actions. It needs an
+interactive terminal (otherwise it exits 2) and reuses the same code as `cas doctor`,
+`cas experiment plan` and `cas experiment run`.
+
+```bash
+cas experiment launch experiments/smoke.yaml --runtime real
+```
+
+- It prints the list of steps and says which ones spend budget. Only the run step does.
+- Each step prints passed, failed or skipped. A step starts only after the previous one passed.
+- It shows the plan and its hash. To start a real run you must type the plan hash. There is no
+  flag to skip this prompt, and it never falls back to mock.
+- It reads `CAO_BASE_URL` and `CAO_API_TOKEN` from the environment, prints only whether the token
+  is set, and does not read a `.env` file or write secrets anywhere.
+- Declining a prompt stops the guide with exit 0. Ctrl+C exits 6.
+
+The manual steps below are the non-interactive reference, for scripts and CI.
+
+### Manual steps
+
 Do the steps in order. Steps 1 to 5 spend nothing.
 
 **1. Prerequisites**
@@ -299,7 +327,7 @@ not present them as measured.
   real runs (untested). Start with A0 to A3.
 - Sampling parameters such as temperature are not settable through CAO.
 - To check the CAO adapter alone against your server, use the opt-in tests:
-  `CAS_REAL_TESTS=1 CAS_CAO_URL=... CAS_CAO_PROVIDER=... pytest -m integration` (see
+  `CAS_REAL_TESTS=1 CAS_CAO_URL=... CAS_CAO_PROVIDER=... uv run pytest -m integration` (see
   `tests/integration/test_real_cao.py` for the profile variables).
 
 ## Commands
@@ -311,6 +339,7 @@ not present them as measured.
 | `cas architectures validate \| show` | Validate or show manifests |
 | `cas benchmark build` | Generate the public task manifest |
 | `cas experiment plan <manifest>` | Build the immutable plan and hash; executes nothing |
+| `cas experiment launch <manifest> [--config <file>] [--runtime mock\|real]` | Guided interactive run: checks, plan review, approval by plan hash, post-run actions |
 | `cas experiment run <manifest>` | Run the plan (`--runtime real --confirm --plan-hash ...` for real) |
 | `cas experiment status \| report \| export <id>` | Read stored results |
 | `cas experiment cancel <id>` or `--emergency` | Stop and release sessions and reserved budget |
@@ -375,10 +404,10 @@ and outside Git.
 ## Develop
 
 ```bash
-pip install -e ".[dev]"
-ruff check src tests && mypy src
-pytest -m "not integration"      # last run: 402 passed, 7 deselected
-CAS_REAL_TESTS=1 pytest -m integration   # opt-in, real backend, may spend money
+uv sync --extra dev
+uv run ruff check . && uv run mypy src
+uv run pytest -m "not integration"      # last run: 402 passed, 7 deselected
+CAS_REAL_TESTS=1 uv run pytest -m integration   # opt-in, real backend, may spend money
 ```
 
 CI (`.github/workflows/ci.yml`) runs ruff, mypy and the mock-only tests on Python 3.11 and 3.12.

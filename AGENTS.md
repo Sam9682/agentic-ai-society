@@ -22,6 +22,6 @@ Rules for humans and coding agents working in this repository.
 - Pure functions for budget, pheromone, validation, mutation, Pareto, bootstrap and KPIs.
 - Tests: pytest + Hypothesis (at least 100 examples per property) in
   `tests/{unit,contract,integration,e2e}`.
-- Checks before commit: `ruff check .`, `mypy src`, `pytest`.
+- Checks before commit: `uv run ruff check .`, `uv run mypy src`, `uv run pytest`.
 - Usage fields are measured values with provenance, or null with a reason. Never present
   estimates as measurements.
