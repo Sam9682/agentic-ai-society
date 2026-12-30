@@ -217,6 +217,31 @@ def init(
 # ---- doctor ------------------------------------------------------------------------------
 
 
+def _open_browser_quietly(url: str) -> bool:
+    """Open ``url`` without letting helper tools (gio, xdg-open) write to the terminal."""
+    import shutil
+    import subprocess
+
+    for tool in (["xdg-open"], ["gio", "open"], ["open"]):
+        exe = shutil.which(tool[0])
+        if exe is None:
+            continue
+        try:
+            done = subprocess.run(
+                [exe, *tool[1:], url],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if done.returncode == 0:
+            return True
+    return False
+
+
 @app.command("web")
 def web(
     host: Annotated[str, typer.Option("--host", help="Bind address.")] = "127.0.0.1",
@@ -261,9 +286,8 @@ def web(
         )
     do_open = sys.stdout.isatty() if open_browser is None else open_browser
     if do_open:
-        import webbrowser
-
-        webbrowser.open(url)
+        if not _open_browser_quietly(url):
+            ui.print_note("could not open a browser here; open the url above manually")
     try:
         server.serve(web_app, host, port)
     except KeyboardInterrupt:
