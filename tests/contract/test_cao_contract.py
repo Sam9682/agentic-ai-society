@@ -199,3 +199,18 @@ def test_last_valid_envelope_wins_and_bad_one_is_flagged() -> None:
     b = 'CAS_RESULT_BEGIN t1{"attempt_id":"t1","status":"completed"}CAS_RESULT_END t1'
     env, bad = extract_envelope(a + "\n" + "CAS_RESULT_BEGIN t1{oops}CAS_RESULT_END t1\n" + b, "t1")
     assert env is not None and env["status"] == "completed" and bad
+
+
+def test_envelope_survives_terminal_hard_wrap() -> None:
+    aid = "att_9783d6f4eb62472e95dc70e9662d6344"
+    body = (
+        f'{{"attempt_id":"{aid}","status":"completed",'
+        '"output":{"k":"v w"},"artifact_refs":[]}'
+    )
+    text = (
+        f"  CAS_RESULT_BEGIN {aid}\r\r\n  {body} CAS_RESULT_\r\r\n  END\r\r\n"
+        "  att_9783d6f4eb62\r\n"
+        "  472e95dc70e9662d6344\r\n"
+    )
+    env, bad = extract_envelope(text, aid)
+    assert env is not None and env["output"] == {"k": "v w"} and not bad

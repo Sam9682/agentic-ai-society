@@ -177,19 +177,48 @@ def _unavailable_usage() -> Usage:
     )
 
 
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+_WRAP_RE = re.compile(r"[ \t]*\n[ \t]*")
+
+
+def _marker_pattern(marker: str, attempt_id: str) -> re.Pattern[str]:
+    """Marker regex tolerant of terminal hard-wrapping.
+
+    CAO returns text rendered from a terminal pane, so a long envelope line can be wrapped
+    anywhere, including inside a marker or the attempt id (whitespace and newlines inserted).
+    Whitespace is therefore allowed between any two characters of ``<marker> <attempt_id>``.
+    """
+    chars = [c for c in f"{marker} {attempt_id}" if not c.isspace()]
+    return re.compile(r"\s*".join(re.escape(c) for c in chars))
+
+
+def _load_body(body: str) -> Any:
+    try:
+        return json.loads(body)
+    except ValueError:
+        # A wrap may also have split the JSON inside a string value: drop wrap breaks.
+        return json.loads(_WRAP_RE.sub("", body))
+
+
 def extract_envelope(text: str, attempt_id: str) -> tuple[dict[str, Any] | None, bool]:
-    """Return the last valid envelope for ``attempt_id`` and whether a malformed one was seen."""
-    begin, end = f"{RESULT_BEGIN} {attempt_id}", f"{RESULT_END} {attempt_id}"
+    """Return the last valid envelope for ``attempt_id`` and whether a malformed one was seen.
+
+    Terminal artifacts (ANSI sequences, carriage returns) are removed and hard-wrapping of
+    the envelope line by the terminal is tolerated.
+    """
+    text = _ANSI_RE.sub("", text).replace("\r", "")
+    begin_re = _marker_pattern(RESULT_BEGIN, attempt_id)
+    end_re = _marker_pattern(RESULT_END, attempt_id)
     found: dict[str, Any] | None = None
     malformed = False
     pos = 0
-    while (b := text.find(begin, pos)) != -1:
-        e = text.find(end, b + len(begin))
-        if e == -1:
+    while (b := begin_re.search(text, pos)) is not None:
+        e = end_re.search(text, b.end())
+        if e is None:
             break
-        pos = e + len(end)
+        pos = e.end()
         try:
-            data = json.loads(text[b + len(begin):e])
+            data = _load_body(text[b.end():e.start()])
         except ValueError:
             malformed = True
             continue
