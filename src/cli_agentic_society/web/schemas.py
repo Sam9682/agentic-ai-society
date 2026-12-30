@@ -335,6 +335,8 @@ class BenchmarkBuildRequest(_In):
 
 class BenchmarkBuildResponse(_Out):
     path: str
+    #: Public task text written next to the manifest (``<stem>.tasks.jsonl``).
+    tasks_path: str
     tasks: int
     families: list[str]
 

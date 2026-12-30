@@ -10,7 +10,10 @@ from cli_agentic_society.bench.generators import (
     dedupe_by_structure,
     generate_dataset,
     generate_tasks,
+    task_record,
+    tasks_path_for,
     write_manifest,
+    write_tasks,
 )
 from cli_agentic_society.bench.splits import (
     FreezeError,
@@ -35,5 +38,8 @@ __all__ = [
     "dedupe_by_structure",
     "generate_dataset",
     "generate_tasks",
+    "task_record",
+    "tasks_path_for",
     "write_manifest",
+    "write_tasks",
 ]

@@ -31,7 +31,7 @@ from typing import Annotated, Any, NoReturn
 import typer
 
 from cli_agentic_society import guide, ui
-from cli_agentic_society.bench import FAMILIES
+from cli_agentic_society.bench import FAMILIES, tasks_path_for
 from cli_agentic_society.config import Config, ConfigError, load_config
 from cli_agentic_society.data import AUDIT_PATH, data_path
 from cli_agentic_society.domain.architecture import Architecture, Limits
@@ -532,6 +532,7 @@ def benchmark_build(
     except QueryError as exc:
         _fail_query(exc)
     typer.echo(f"wrote {out}: {len(manifest['tasks'])} tasks, families={','.join(FAMILIES)}")
+    typer.echo(f"wrote {tasks_path_for(out)}: task text (public data only)")
 
 
 # ---- experiment --------------------------------------------------------------------------

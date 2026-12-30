@@ -15,7 +15,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
-from cli_agentic_society.bench import FAMILIES
+from cli_agentic_society.bench import FAMILIES, tasks_path_for
 from cli_agentic_society.config import Config
 from cli_agentic_society.domain.plan import RunPlan
 from cli_agentic_society.engine.experiment import (
@@ -182,7 +182,10 @@ def benchmark_build(ctx: WebContext, req: m.BenchmarkBuildRequest) -> m.Benchmar
         )
     manifest = build_benchmark(req.seed, req.per_cell, out)
     return m.BenchmarkBuildResponse(
-        path=str(out), tasks=len(manifest["tasks"]), families=list(FAMILIES)
+        path=str(out),
+        tasks_path=str(tasks_path_for(out)),
+        tasks=len(manifest["tasks"]),
+        families=list(FAMILIES),
     )
 
 

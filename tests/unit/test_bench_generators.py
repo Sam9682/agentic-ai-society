@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from cli_agentic_society.bench.generators import (
     dedupe_by_structure,
     generate_dataset,
     generate_tasks,
+    tasks_path_for,
     write_manifest,
 )
 
@@ -85,6 +87,27 @@ def test_dataset_unique_and_manifest_has_no_hidden(tmp_path: Path) -> None:
     assert loaded["manifest_hash"] == m1["manifest_hash"]
     text = path.read_text(encoding="utf-8")
     assert "hidden" not in text and "reference_" not in text
+
+
+def test_manifest_writes_public_task_text_next_to_it(tmp_path: Path) -> None:
+    tasks = generate_dataset(42, 2)
+    path = tmp_path / "out" / "dataset.yaml"
+    manifest = write_manifest(tasks, 42, 2, path)
+    tasks_file = tasks_path_for(path)
+    assert tasks_file == tmp_path / "out" / "dataset.tasks.jsonl"
+    rows = [json.loads(x) for x in tasks_file.read_text(encoding="utf-8").splitlines()]
+    assert [r["task_id"] for r in rows] == [t["task_id"] for t in manifest["tasks"]]
+    by_id = {t.task_id: t for t in tasks}
+    for row, entry in zip(rows, manifest["tasks"], strict=True):
+        task = by_id[row["task_id"]]
+        assert row["public"] == task.public
+        assert row["prompt"] == canonical_json(task.public)
+        assert row["public_hash"] == entry["public_hash"]
+    text = tasks_file.read_text(encoding="utf-8")
+    assert "hidden" not in text and "reference_" not in text
+    before = tasks_file.read_bytes()
+    write_manifest(generate_dataset(42, 2), 42, 2, path)
+    assert tasks_file.read_bytes() == before
 
 
 def test_exhausted_space_raises() -> None:

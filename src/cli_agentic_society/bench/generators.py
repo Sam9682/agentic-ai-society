@@ -519,10 +519,42 @@ def build_manifest(tasks: list[GeneratedTask], seed: int, per_cell: int) -> dict
     return body
 
 
+def tasks_path_for(manifest_path: Path) -> Path:
+    """Task text file written next to a manifest: ``dataset.yaml`` -> ``dataset.tasks.jsonl``."""
+    return manifest_path.with_name(f"{manifest_path.stem}.tasks.jsonl")
+
+
+def task_record(task: GeneratedTask) -> dict[str, Any]:
+    """Public view of one task, for humans and tools. Hidden answers and tests are left out.
+
+    ``prompt`` is the exact text placed in the agent's ``TASK:`` line
+    (``canonical_json(public)``); ``public_hash`` matches the manifest entry.
+    """
+    return {
+        "task_id": task.task_id,
+        "family": task.family,
+        "difficulty": task.difficulty,
+        "generator_version": task.generator_version,
+        "public_hash": task.public_hash(),
+        "public": task.public,
+        "prompt": canonical_json(task.public),
+    }
+
+
+def write_tasks(tasks: list[GeneratedTask], path: Path) -> Path:
+    """Write one JSON line per task (public data only) and return the path."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(task_record(t), sort_keys=True, ensure_ascii=False) for t in tasks]
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    return path
+
+
 def write_manifest(
     tasks: list[GeneratedTask], seed: int, per_cell: int, path: Path
 ) -> dict[str, Any]:
+    """Write the manifest YAML and, next to it, the public task text (``tasks_path_for``)."""
     manifest = build_manifest(tasks, seed, per_cell)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(manifest, sort_keys=True), encoding="utf-8")
+    write_tasks(tasks, tasks_path_for(path))
     return manifest

@@ -417,6 +417,7 @@ export interface BenchmarkBuildBody {
 
 export interface BenchmarkBuildResponse {
   path: string
+  tasks_path: string
   tasks: number
   families: string[]
 }
