@@ -88,9 +88,15 @@ def plan_config(ctx: WebContext) -> Config:
 
 
 def resolve_manifest(ctx: WebContext, raw: str) -> Path:
-    """A manifest file inside the workspace (``..`` and outside paths are refused)."""
+    """A manifest file inside the workspace (``..`` and outside paths are refused).
+
+    ``GET /api/manifests`` lists bare file names from ``<workspace>/experiments``, so a bare name
+    that is not a file at the workspace root is looked up in ``experiments/`` as well.
+    """
     try:
         path = confine_path(ctx.workspace, raw)
+        if not path.is_file() and len(Path(raw).parts) == 1:
+            path = confine_path(ctx.workspace, str(Path("experiments") / raw))
     except PathConfinementError as exc:
         raise QueryError(
             f"invalid manifest path: {exc}", ExitCode.INVALID_CONFIG, "invalid"

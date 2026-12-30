@@ -260,7 +260,8 @@ export default function RunPage({ onOpenExperiment }: { onOpenExperiment?: (id: 
           </fieldset>
           <button
             onClick={() => void runChecks()}
-            disabled={!manifest || checking || running}
+            disabled={!manifest || checking || running || (runtime === 'real' && !prereqAck)}
+            title={runtime === 'real' && !prereqAck ? 'confirm the prerequisites first' : undefined}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 flex items-center gap-2"
           >
             <ListChecks size={14} />
