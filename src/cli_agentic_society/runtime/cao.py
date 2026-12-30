@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -161,6 +162,12 @@ class UrllibCaoTransport:
         self, method: str, path: str, params: Mapping[str, Any] | None = None
     ) -> CaoResponse:
         return await asyncio.to_thread(self._do, method, path, params)
+
+
+def _is_no_response_yet(body: Any) -> bool:
+    """True for CAO's 500 body meaning the terminal has no agent response to extract yet."""
+    detail = body.get("detail") if isinstance(body, dict) else body
+    return isinstance(detail, str) and re.search(r"\bno\b.*\bresponse found\b", detail, re.I) is not None
 
 
 def _unavailable_usage() -> Usage:
@@ -330,6 +337,11 @@ class CaoRuntime:
     async def _output(self, terminal_id: str) -> str:
         quoted = urllib.parse.quote(terminal_id, safe="")
         resp = await self._t.request("GET", f"/terminals/{quoted}/output", {"mode": "last"})
+        if resp.status == 500 and _is_no_response_yet(resp.body):
+            # CAO answers 500 "No <provider> response found" while the agent has not produced
+            # a reply yet (observed with kiro_cli right after the task is delivered). It is
+            # transient, so report empty output and let ``wait`` keep polling until its deadline.
+            return ""
         if not 200 <= resp.status < 300:
             raise CaoError(f"GET /terminals/{{id}}/output returned {resp.status}")
         body = resp.body
@@ -436,6 +448,10 @@ class CaoRuntime:
         resp = await self._t.request("POST", "/sessions", params)
         if not 200 <= resp.status < 300:
             raise CaoError(f"POST /sessions returned {resp.status}")
+        # CAO may rename the session (e.g. prefix "cao-"); address it by the name it reports.
+        body = resp.body
+        if isinstance(body, dict) and isinstance(body.get("session_name"), str) and body["session_name"]:
+            name = body["session_name"]
         s = _Session(request=request, name=name, terminal_ids=[], events=[])
         self._sessions[name] = s
         self._by_key[request.idempotency_key] = name
@@ -560,7 +576,8 @@ class CaoRuntime:
         if resp.status != 404 and not 200 <= resp.status < 300:
             raise CaoError(f"DELETE /sessions/{{name}} returned {resp.status}")
         for _ in range(self._cancel_attempts):
-            if await self._terminals(s.name) is None:
+            # CAO answers a deleted session with 404 or with an empty terminal list.
+            if not await self._terminals(s.name):
                 break
             await self._sleep(self._poll)
         else:
