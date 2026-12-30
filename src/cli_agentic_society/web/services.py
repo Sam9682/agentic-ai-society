@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -442,6 +443,38 @@ def experiment_status(ctx: WebContext, experiment_id: str) -> m.ExperimentStatus
         data = experiment_status_data(store, experiment_id)
     data["fictitious"] = data["fictitious"] or data["runtime_mode"] == RuntimeMode.MOCK
     return m.ExperimentStatus(**data)
+
+
+_EXPERIMENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def experiment_events(
+    ctx: WebContext, experiment_id: str, after: int = 0, limit: int = 500
+) -> m.ExperimentEvents:
+    """Events of the experiment JSONL from line ``after`` (at most ``limit``).
+
+    Only complete lines are returned: a line still being written is picked up by the next call.
+    """
+    if not _EXPERIMENT_ID_RE.match(experiment_id):
+        raise QueryError(f"invalid experiment id: {experiment_id}", ExitCode.INVALID_CONFIG)
+    cfg = ctx.load_config().cfg
+    path = cfg.store.runs_dir / experiment_id / "events.jsonl"
+    events: list[dict[str, Any]] = []
+    if path.is_file():
+        with path.open("r", encoding="utf-8") as fh:
+            for index, raw in enumerate(fh):
+                if not raw.endswith("\n") or len(events) >= limit:
+                    break
+                if index < after:
+                    continue
+                try:
+                    parsed = json.loads(raw)
+                except json.JSONDecodeError:
+                    parsed = {"event_type": "unparseable", "raw": raw.rstrip("\n")}
+                events.append(parsed if isinstance(parsed, dict) else {"value": parsed})
+    return m.ExperimentEvents(
+        experiment_id=experiment_id, events=events, next=after + len(events)
+    )
 
 
 def _fictitious_of(cfg: Config, experiment_id: str) -> bool:

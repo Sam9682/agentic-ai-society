@@ -238,6 +238,14 @@ class ExperimentStatus(_Out):
     runs: dict[str, int]
 
 
+class ExperimentEvents(_Out):
+    """Events of ``events.jsonl`` from line ``after``; ``next`` is the offset to ask for next."""
+
+    experiment_id: str
+    events: list[dict[str, Any]]
+    next: int
+
+
 class ReportResponse(_Out):
     experiment_id: str
     fictitious: bool

@@ -213,6 +213,35 @@ not present them as measured.
   `CAS_REAL_TESTS=1 CAS_CAO_URL=... CAS_CAO_PROVIDER=... uv run pytest -m integration` (see
   `tests/integration/test_real_cao.py` for the profile variables).
 
+## Web UI
+`cas web` starts a local web server and a single-page UI that offers the same functions as the
+`cas` commands: doctor, experiments (plan, run, cancel, resume, cleanup, report, export), the guided
+run wizard, skills, architectures, benchmark build and workspace init. The backend calls the same
+library code as the CLI; it never shells out to `cas`.
+```bash
+cas web --no-open                 # prints http://127.0.0.1:8765/#token=...
+cas web --runtime mock            # explicit mock runtime, results labelled fictitious
+```
+Security model:
+- Binds to `127.0.0.1` by default. A non-loopback `--host` prints a warning and needs `--allow-remote`.
+- Every state-changing request needs the per-start random token (sent as a header, printed in the
+  startup URL) and a same-origin `Origin` header. There is no CORS wildcard.
+- A real run is refused unless the request carries the hash of the plan that was computed and shown,
+  and the UI makes the operator type it (same rule as `--confirm`). The runtime comes from the config
+  or an explicit mock choice, never a silent fallback.
+- No secrets are exposed (only whether `CAO_API_TOKEN` is set), and no hidden tests or task fields.
+  Request paths are confined to the workspace.
+
+Dev workflow. Node is only needed to change the UI. Built assets in
+`src/cli_agentic_society/web/static/` are committed, so `uv tool install git+...` works without Node.
+```bash
+cd src/cli_agentic_society/web/frontend
+npm install
+npm run dev        # Vite dev server, proxies the API to the backend started with `cas web`
+npm test           # Vitest
+npm run build      # writes ../static; commit the result
+```
+
 ## Status (exact)
 
 - **Works offline, in mock mode:** manifests and skills validation, benchmark generation, run
@@ -450,34 +479,6 @@ and outside Git.
 - Integration facts about CAO and AAP come from static inspection of local clones (see
   `docs/integration-audit.md`); runtime behavior was not exercised.
 
-## Web UI
-`cas web` starts a local web server and a single-page UI that offers the same functions as the
-`cas` commands: doctor, experiments (plan, run, cancel, resume, cleanup, report, export), the guided
-run wizard, skills, architectures, benchmark build and workspace init. The backend calls the same
-library code as the CLI; it never shells out to `cas`.
-```bash
-cas web --no-open                 # prints http://127.0.0.1:8765/#token=...
-cas web --runtime mock            # explicit mock runtime, results labelled fictitious
-```
-Security model:
-- Binds to `127.0.0.1` by default. A non-loopback `--host` prints a warning and needs `--allow-remote`.
-- Every state-changing request needs the per-start random token (sent as a header, printed in the
-  startup URL) and a same-origin `Origin` header. There is no CORS wildcard.
-- A real run is refused unless the request carries the hash of the plan that was computed and shown,
-  and the UI makes the operator type it (same rule as `--confirm`). The runtime comes from the config
-  or an explicit mock choice, never a silent fallback.
-- No secrets are exposed (only whether `CAO_API_TOKEN` is set), and no hidden tests or task fields.
-  Request paths are confined to the workspace.
-
-Dev workflow. Node is only needed to change the UI. Built assets in
-`src/cli_agentic_society/web/static/` are committed, so `uv tool install git+...` works without Node.
-```bash
-cd src/cli_agentic_society/web/frontend
-npm install
-npm run dev        # Vite dev server, proxies the API to the backend started with `cas web`
-npm test           # Vitest
-npm run build      # writes ../static; commit the result
-```
 ## Develop
 
 Run from the repository root, which then acts as the workspace (its `experiments/`, `config/` and

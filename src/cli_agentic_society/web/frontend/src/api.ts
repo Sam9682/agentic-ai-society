@@ -217,6 +217,22 @@ export interface ExperimentDetail {
   events_dir: string
 }
 
+export interface ExperimentEvent {
+  event_id?: string
+  event_type: string
+  timestamp?: string
+  node_id?: string
+  run_id?: string
+  payload?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+export interface ExperimentEvents {
+  experiment_id: string
+  events: ExperimentEvent[]
+  next: number
+}
+
 export interface ExperimentStatus {
   experiment_id: string
   state: string
@@ -416,6 +432,8 @@ const exp = (id: string) => `/api/experiments/${encodeURIComponent(id)}`
 export const api = {
   listExperiments: () => request<ExperimentList>('GET', '/api/experiments'),
   getExperiment: (id: string) => request<ExperimentDetail>('GET', exp(id)),
+  getExperimentEvents: (id: string, after: number) =>
+    request<ExperimentEvents>('GET', `${exp(id)}/events?after=${after}&limit=500`),
   getExperimentStatus: (id: string) => request<ExperimentStatus>('GET', `${exp(id)}/status`),
   getReport: (id: string) => request<ReportResponse>('GET', `${exp(id)}/report`),
   buildReport: (id: string) => request<ReportResponse>('POST', `${exp(id)}/report`, undefined, 120000),
