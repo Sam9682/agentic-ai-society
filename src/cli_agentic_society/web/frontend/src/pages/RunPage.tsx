@@ -3,6 +3,7 @@ import { ListChecks } from 'lucide-react'
 import {
   api,
   ApiError,
+  type ExperimentEvent,
   type JobInfo,
   type LaunchBody,
   type LaunchStep,
@@ -12,6 +13,7 @@ import {
 import { useStore } from '../store'
 import { StatusBadge } from '../components/StatusBadge'
 import { ApprovalGate } from '../components/ApprovalGate'
+import { RunningDots } from '../components/RunningDots'
 import { JOB_ACTIVE, type Runtime } from '../runGate'
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.detail : 'unavailable')
@@ -110,6 +112,8 @@ export default function RunPage({ onOpenExperiment }: { onOpenExperiment?: (id: 
   const [refusal, setRefusal] = useState<LaunchStep | null>(null)
   const [job, setJob] = useState<JobInfo | null>(null)
   const [post, setPost] = useState<LaunchStep | null>(null)
+  const [debugTraces, setDebugTraces] = useState(false)
+  const [events, setEvents] = useState<ExperimentEvent[]>([])
   const alive = useRef(true)
 
   useEffect(() => {
@@ -135,6 +139,7 @@ export default function RunPage({ onOpenExperiment }: { onOpenExperiment?: (id: 
     setRefusal(null)
     setJob(null)
     setPost(null)
+    setEvents([])
   }
 
   const plan = (steps.find((s) => s.name === 'plan')?.data.plan as PlanData | undefined) ?? null
@@ -214,6 +219,48 @@ export default function RunPage({ onOpenExperiment }: { onOpenExperiment?: (id: 
 
   const lines = job?.lines ?? []
   const expId = job?.experiment_id ?? null
+  // Debug traces: tail the experiment's events.jsonl while the job runs, then read once more at the end.
+  useEffect(() => {
+    if (!debugTraces || !expId) return
+    let stop = false
+    let next = 0
+    let inFlight = false
+    const fetchOnce = async () => {
+      if (inFlight) return
+      inFlight = true
+      try {
+        while (!stop) {
+          const r = await api.getExperimentEvents(expId, next)
+          if (stop) return
+          next = r.next
+          if (r.events.length > 0) setEvents((cur) => [...cur, ...r.events])
+          if (r.events.length < 500) break
+        }
+      } catch {
+        // The events file may not exist yet; the next tick tries again.
+      } finally {
+        inFlight = false
+      }
+    }
+    setEvents([])
+    void fetchOnce()
+    const timer = running ? setInterval(() => void fetchOnce(), POLL_MS) : null
+    return () => {
+      stop = true
+      if (timer) clearInterval(timer)
+    }
+  }, [debugTraces, expId, running])
+  const debugToggle = (
+    <label className="flex items-center gap-2 text-sm text-gray-300">
+      <input
+        type="checkbox"
+        aria-label="Debug traces level"
+        checked={debugTraces}
+        onChange={(e) => setDebugTraces(e.target.checked)}
+      />
+      Debug traces level (show the run events)
+    </label>
+  )
 
   return (
     <div className="space-y-4">
@@ -319,6 +366,7 @@ export default function RunPage({ onOpenExperiment }: { onOpenExperiment?: (id: 
             onApprove={() => void approveAndRun()}
             busy={starting}
           />
+          <div className="mt-3">{debugToggle}</div>
           {refusal && (
             <p className="mt-3 text-sm text-red-400" role="alert">
               Refused ({refusal.name}, exit {refusal.exit_code}): {refusal.message}
@@ -332,7 +380,14 @@ export default function RunPage({ onOpenExperiment }: { onOpenExperiment?: (id: 
           <div className="flex items-center gap-3 mb-2 text-sm">
             <span className="font-mono text-gray-300">{job.id}</span>
             <StatusBadge status={job.state} />
+            {running && (
+              <span className="inline-flex items-center text-sky-400">
+                Running
+                <RunningDots />
+              </span>
+            )}
           </div>
+          <div className="mb-2">{debugToggle}</div>
           {job.error && <p className="text-sm text-red-400">{job.error}</p>}
           {lines.length > 0 && (
             <pre className="text-xs text-gray-400 bg-gray-950 rounded-lg p-3 max-h-64 overflow-auto" data-testid="job-lines">
@@ -342,6 +397,24 @@ export default function RunPage({ onOpenExperiment }: { onOpenExperiment?: (id: 
         </Card>
       )}
 
+      {debugTraces && job && (
+        <Card title="Debug traces">
+          {events.length === 0 ? (
+            <p className="text-xs text-gray-500">No events yet.</p>
+          ) : (
+            <ul className="text-xs font-mono bg-gray-950 rounded-lg p-3 max-h-96 overflow-auto space-y-0.5" data-testid="debug-traces">
+              {events.map((e, i) => (
+                <li key={e.event_id ?? i} className="text-gray-400 break-all">
+                  <span className="text-gray-600">{e.timestamp ?? ''}</span>{' '}
+                  <span className="text-emerald-400">{e.event_type}</span>
+                  {e.node_id && <span className="text-sky-400"> [{e.node_id}]</span>}
+                  {e.payload && <span> {JSON.stringify(e.payload)}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
       {job && !running && (
         <Card title="Result">
           {post?.fictitious && <p className="text-xs text-amber-300 mb-2">Mock run: results are fictitious data.</p>}

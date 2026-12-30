@@ -144,6 +144,23 @@ def test_fictitious_flag_on_mock_data(smoke: tuple[Path, str]) -> None:
     assert c.get(f"/api/experiments/{eid}/report", headers=H).json()["fictitious"] is True
 
 
+def test_experiment_events_tail(smoke: tuple[Path, str]) -> None:
+    root, eid = smoke
+    c = _client(root)
+    lines = (root / "runs" / eid / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    r = c.get(f"/api/experiments/{eid}/events", headers=H)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["next"] == len(lines) == len(body["events"])
+    assert body["events"][0] == json.loads(lines[0])
+    page = c.get(f"/api/experiments/{eid}/events?after=2&limit=3", headers=H).json()
+    assert page["events"] == [json.loads(x) for x in lines[2:5]] and page["next"] == 5
+    end = c.get(f"/api/experiments/{eid}/events?after={len(lines)}", headers=H).json()
+    assert end["events"] == [] and end["next"] == len(lines)
+    assert c.get("/api/experiments/exp_nope/events", headers=H).json()["events"] == []
+    assert c.get("/api/experiments/..%2F..%2Fetc/events", headers=H).status_code in (404, 422)
+
+
 # ---- empty store -------------------------------------------------------------------------
 
 

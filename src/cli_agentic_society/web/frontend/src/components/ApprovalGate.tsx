@@ -63,14 +63,10 @@ export function ApprovalGate({
           disabled={!gate.ready || busy}
           className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50"
         >
-          {busy ? (
-            <span className="inline-flex items-center">
-              Starting
-              <RunningDots label="Starting the run" />
-            </span>
-          ) : (
-            'Approve and run'
-          )}
+          <span className="inline-flex items-center">
+            Approve and run
+            {busy && <RunningDots decorative />}
+          </span>
         </button>
         {!gate.ready && gate.reason && <span className="text-xs text-gray-500">{gate.reason}</span>}
       </div>

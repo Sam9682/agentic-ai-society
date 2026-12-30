@@ -1,7 +1,11 @@
-/** Three animated dots that show a process is running. Screen readers get the label. */
-export function RunningDots({ label = 'Running' }: { label?: string }) {
+/**
+ * Three animated dots that show a process is running. Screen readers get ``label``, unless
+ * ``decorative`` is set (inside a labelled control, so its accessible name stays unchanged).
+ */
+export function RunningDots({ label = 'Running', decorative = false }: { label?: string; decorative?: boolean }) {
+  const a11y = decorative ? { 'aria-hidden': true as const } : { role: 'status', 'aria-label': label }
   return (
-    <span className="inline-flex items-center gap-0.5 ml-0.5" role="status" aria-label={label} data-testid="running-dots">
+    <span className="inline-flex items-center gap-0.5 ml-1.5" data-testid="running-dots" {...a11y}>
       {[0, 1, 2].map((i) => (
         <span
           key={i}
