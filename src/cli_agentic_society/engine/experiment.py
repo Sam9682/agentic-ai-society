@@ -136,6 +136,8 @@ class ExperimentManager:
         skills_dir: Path | None = None,
         audit_path: Path = AUDIT_PATH,
         runtime_factory: RuntimeFactory | None = None,
+        should_stop: Callable[[], bool] | None = None,
+        on_experiment: Callable[[str], None] | None = None,
     ) -> None:
         self.config = config
         self.store = store
@@ -144,6 +146,8 @@ class ExperimentManager:
         self.skills_dir = skills_dir or config.store.skills_dir
         self.audit_path = audit_path
         self.runtime_factory = runtime_factory
+        self.should_stop = should_stop
+        self.on_experiment = on_experiment
         self._resuming: str | None = None
 
     # ---- entry point -------------------------------------------------------------------
@@ -436,6 +440,8 @@ class ExperimentManager:
             "ORDER BY created_at DESC LIMIT 1", (manifest_hash,))
         rerun_of = str(prior[0]["experiment_id"]) if prior else None
         exp_id = new_id("exp")
+        if self.on_experiment is not None:
+            self.on_experiment(exp_id)
         record = {
             "manifest": manifest_data,
             "manifest_hash": manifest_hash,
@@ -567,6 +573,8 @@ class ExperimentManager:
                 (job.arch_hash, job.task.task_id, job.seed, job.replicate + col * 1000))
             if prior is not None and prior[1] in RUN_TERMINAL:
                 continue  # finished before the interruption
+            if self.should_stop is not None and self.should_stop():
+                return consumed, "stopped_by_user"
             remaining = plan.token_ceiling - consumed
             if remaining <= 0:
                 return consumed, "token_ceiling_reached"
