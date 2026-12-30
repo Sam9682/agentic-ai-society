@@ -3,8 +3,13 @@ import { Boxes, FlaskConical, FolderCog, Home, Network, Play, Wifi, WifiOff } fr
 import { useStore, startJobsPolling } from './store'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { MockBanner } from './components/MockBanner'
-import { Placeholder } from './components/Placeholder'
+import SkillsPage from './pages/SkillsPage'
+import ArchitecturesPage from './pages/ArchitecturesPage'
+import WorkspacePage from './pages/WorkspacePage'
 import { Snackbar } from './components/Snackbar'
+import HomePage from './pages/HomePage'
+import ExperimentsPage from './pages/ExperimentsPage'
+import RunPage from './pages/RunPage'
 
 type TabKey = 'home' | 'experiments' | 'run' | 'skills' | 'architectures' | 'workspace'
 
@@ -19,6 +24,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('home')
+  const [openId, setOpenId] = useState<string | null>(null)
   const connected = useStore((s) => s.connected)
   const session = useStore((s) => s.session)
   const fetchSession = useStore((s) => s.fetchSession)
@@ -44,8 +50,6 @@ export default function App() {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [])
-
-  const current = TABS.find((t) => t.key === tab)!
 
   return (
     <div className="min-h-screen bg-[#0f0f14] text-gray-200">
@@ -78,7 +82,10 @@ export default function App() {
                 key={t.key}
                 role="tab"
                 aria-selected={tab === t.key}
-                onClick={() => setTab(t.key)}
+                onClick={() => {
+                  setOpenId(null)
+                  setTab(t.key)
+                }}
                 title={`Alt+${i + 1}`}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
                   tab === t.key
@@ -97,7 +104,24 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-6 py-6">
         <ErrorBoundary>
           <Suspense fallback={<div className="text-gray-500 text-sm py-12 text-center">Loading...</div>}>
-            <Placeholder title={current.label} />
+            {tab === 'home' ? (
+              <HomePage />
+            ) : tab === 'experiments' ? (
+              <ExperimentsPage key={openId ?? 'list'} openId={openId} />
+            ) : tab === 'run' ? (
+              <RunPage
+                onOpenExperiment={(id) => {
+                  setOpenId(id)
+                  setTab('experiments')
+                }}
+              />
+            ) : tab === 'skills' ? (
+              <SkillsPage />
+            ) : tab === 'architectures' ? (
+              <ArchitecturesPage />
+            ) : (
+              <WorkspacePage />
+            )}
           </Suspense>
         </ErrorBoundary>
       </main>

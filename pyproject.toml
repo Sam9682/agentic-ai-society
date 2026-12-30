@@ -32,6 +32,8 @@ cas = "cli_agentic_society.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cli_agentic_society"]
+# Built web UI assets are committed; keep them in the wheel even if a VCS ignore rule appears.
+artifacts = ["src/cli_agentic_society/web/static/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

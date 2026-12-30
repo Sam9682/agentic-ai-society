@@ -25,3 +25,6 @@ Rules for humans and coding agents working in this repository.
 - Checks before commit: `uv run ruff check .`, `uv run mypy src`, `uv run pytest`.
 - Usage fields are measured values with provenance, or null with a reason. Never present
   estimates as measurements.
+- Web UI: backend in `src/cli_agentic_society/web/`, frontend source in `web/frontend/`, built assets
+  committed in `web/static/` (`npm run build`). Call library code, never shell out to `cas`. Keep the
+  token, Origin and plan-hash checks. Never expose secrets.

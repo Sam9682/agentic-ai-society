@@ -90,7 +90,12 @@ class WebContext:
             PACKAGED_EXAMPLE_CONFIG,
         )
 
-    def load_config(self) -> LoadedConfig:
+    def load_config(self, *, absolute: bool = True) -> LoadedConfig:
+        """Load the config. With ``absolute=False`` store paths stay as written in the file.
+
+        Plans and runs need that form: the plan hash covers the artifact folder string, so it
+        only equals the CLI's hash when paths stay relative to the cwd (the workspace).
+        """
         override = self.runtime_override
         if override is not None and override not in {r.value for r in RuntimeMode}:
             raise QueryError(
@@ -101,15 +106,17 @@ class WebContext:
             cfg = load_config(path, runtime=override)
         except ConfigError as exc:
             raise QueryError(str(exc), ExitCode.INVALID_CONFIG) from exc
+        source = "override" if override is not None else (
+            "example_config" if is_example else "config"
+        )
+        if not absolute:
+            return LoadedConfig(cfg, path, is_example, source)
         store = cfg.store
         updates = {
             k: self._abs(getattr(store, k))
             for k in ("runs_dir", "db_path", "architectures_dir", "skills_dir", "schemas_dir")
         }
         cfg = cfg.model_copy(update={"store": store.model_copy(update=updates)})
-        source = "override" if override is not None else (
-            "example_config" if is_example else "config"
-        )
         return LoadedConfig(cfg, path, is_example, source)
 
 

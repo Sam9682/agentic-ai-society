@@ -122,6 +122,16 @@ def run_seed(manifest_seed: int, task_id: str, replicate: int) -> int:
     return int(digest[:8], 16)
 
 
+CANCEL_REQUESTED = "cancel_requested"
+
+
+def _stop_state(stop_reason: str) -> ExperimentState:
+    """Final state of an experiment that stopped early."""
+    return (
+        ExperimentState.CANCELLED if stop_reason == CANCEL_REQUESTED else ExperimentState.FAILED
+    )
+
+
 def _task_prompt(task: GeneratedTask) -> str:
     return canonical_json(task.public)
 
@@ -136,7 +146,14 @@ class ExperimentManager:
         skills_dir: Path | None = None,
         audit_path: Path = AUDIT_PATH,
         runtime_factory: RuntimeFactory | None = None,
+        should_stop: Callable[[], bool] | None = None,
+        on_experiment: Callable[[str], None] | None = None,
     ) -> None:
+        # ``should_stop`` is polled before each run; True ends the experiment as cancelled.
+        # ``on_experiment`` receives the experiment id as soon as it exists. Both are optional
+        # hooks for a host process (the web UI); the CLI passes neither.
+        self.should_stop = should_stop
+        self.on_experiment = on_experiment
         self.config = config
         self.store = store
         self.lifecycle = Lifecycle(store)
@@ -230,6 +247,8 @@ class ExperimentManager:
         if not rows:
             raise ExperimentError(f"unknown experiment: {experiment_id}", ExitCode.INVALID_CONFIG)
         stored = rows[0]
+        if self.on_experiment is not None:
+            self.on_experiment(experiment_id)
         if stored["runtime_mode"] != cfg.runtime.value:
             raise ExperimentError(
                 f"experiment ran with runtime {stored['runtime_mode']}, config says "
@@ -285,7 +304,7 @@ class ExperimentManager:
             consumed, stop_reason = asyncio.run(self._run_jobs(
                 experiment_id, plan, jobs, runtime, mode, selection, existing, consumed))
             if stop_reason is not None:
-                state = ExperimentState.FAILED
+                state = _stop_state(stop_reason)
         except (KeyboardInterrupt, asyncio.CancelledError):
             asyncio.run(recovery.cancel(experiment_id, "interrupted"))
             raise ExperimentInterrupted(experiment_id) from None
@@ -455,6 +474,8 @@ class ExperimentManager:
             "rerun_of": rerun_of,
         }
         self._insert_experiment(exp_id, plan, manifest_hash, record, mode)
+        if self.on_experiment is not None:
+            self.on_experiment(exp_id)
         snapshot = self.store.runs_dir / exp_id / "manifest.json"
         snapshot.parent.mkdir(parents=True, exist_ok=True)
         snapshot.write_text(json.dumps(record, indent=2, sort_keys=True), encoding="utf-8")
@@ -483,7 +504,7 @@ class ExperimentManager:
             consumed, stop_reason = asyncio.run(
                 self._run_jobs(exp_id, plan, jobs, runtime, mode, selection))
             if stop_reason is not None:
-                state = ExperimentState.FAILED
+                state = _stop_state(stop_reason)
         except (KeyboardInterrupt, asyncio.CancelledError):
             self._finish(exp_id, ExperimentState.CANCELLED, {"reason": "interrupted"})
             raise ExperimentInterrupted(exp_id) from None
@@ -567,6 +588,8 @@ class ExperimentManager:
                 (job.arch_hash, job.task.task_id, job.seed, job.replicate + col * 1000))
             if prior is not None and prior[1] in RUN_TERMINAL:
                 continue  # finished before the interruption
+            if self.should_stop is not None and self.should_stop():
+                return consumed, CANCEL_REQUESTED
             remaining = plan.token_ceiling - consumed
             if remaining <= 0:
                 return consumed, "token_ceiling_reached"

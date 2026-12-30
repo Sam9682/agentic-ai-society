@@ -1,9 +1,9 @@
 """Pydantic v2 response and request models of the read-only API."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class _Out(BaseModel):
@@ -283,3 +283,190 @@ class ManifestList(_Out):
     manifests: list[ManifestRow]
     directory: str
     message: str | None = None
+
+
+# ---- mutating API ---------------------------------------------------------------------------
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class InitRequest(_In):
+    directory: str
+
+
+class InitResponse(_Out):
+    directory: str
+    created: list[str]
+    next_steps: list[str]
+
+
+class SkillsSyncRequest(_In):
+    #: Dry-run is the default. false writes the compiled files under runs/local/local.
+    dry_run: bool = True
+
+
+class SkillsSyncItem(_Out):
+    action: str
+    path: str
+
+
+class SkillsSyncResponse(_Out):
+    dry_run: bool
+    items: list[SkillsSyncItem]
+    message: str | None = None
+
+
+class BenchmarkBuildRequest(_In):
+    seed: int = 0
+    per_cell: int = Field(default=5, ge=1, le=1000)
+    #: The target is always benchmarks/manifests/dataset.yaml; an existing file needs this.
+    overwrite: bool = False
+
+
+class BenchmarkBuildResponse(_Out):
+    path: str
+    tasks: int
+    families: list[str]
+
+
+class PlanRequest(_In):
+    manifest: str
+    #: mock or real. Null keeps the runtime of the server (override or config).
+    runtime: Literal["mock", "real"] | None = None
+
+
+class PlanResponse(_Out):
+    manifest_name: str
+    kind: str
+    runtime: str
+    fictitious: bool
+    note: str | None = None
+    tasks: int
+    phases: list[dict[str, Any]]
+    total_runs: int
+    max_sessions: int
+    tokens_per_run: int
+    token_ceiling: int
+    estimated_cost: float | None
+    cost_reason: str | None
+    missing_capabilities: list[str]
+    blockers: list[str]
+    isolation: dict[str, Any]
+    artifact_dir: str
+    plan_file: str
+    plan_hash: str
+    executed: bool = False
+
+
+class RunRequest(_In):
+    manifest: str
+    plan_hash: str
+    #: Required and explicit: there is no default runtime for a run.
+    runtime: Literal["mock", "real"]
+    #: Real mode only: the plan hash typed by the operator. Must equal plan_hash.
+    confirm_hash: str | None = None
+
+
+class ResumeRequest(_In):
+    manifest: str
+    runtime: Literal["mock", "real"]
+    #: Real mode only: the stored plan hash of the experiment, typed by the operator.
+    confirm_hash: str | None = None
+
+
+class JobStarted(_Out):
+    job_id: str
+    kind: str
+    experiment_id: str | None
+    state: str
+    fictitious: bool
+    note: str | None = None
+
+
+class RecoveryOut(_Out):
+    experiment_id: str
+    state: str
+    adopted: int
+    cancelled: int
+    missing: int
+    runs_cancelled: int
+    runs_reset: int
+    reservations_settled: int
+    unresolved: list[str]
+    unreleased: list[str]
+    clean: bool
+
+
+class CancelResponse(_Out):
+    experiment_id: str
+    stopped_jobs: list[str]
+    reports: list[RecoveryOut]
+    #: Same meaning as the CLI exit code: 0 ok, 5 when sessions could not be released.
+    exit_code: int
+    message: str | None = None
+
+
+class CleanupRequest(_In):
+    #: Dry-run by default; apply must be given explicitly to delete.
+    apply: bool = False
+
+
+class CleanupResponse(_Out):
+    applied: bool
+    retention_days: int | None
+    paths: list[str]
+    deleted: int | None
+    message: str
+
+
+# ---- guided launch wizard ---------------------------------------------------------------------
+
+
+class LaunchRequest(_In):
+    manifest: str
+    #: Explicit and required, like a run: the wizard never picks a runtime.
+    runtime: Literal["mock", "real"]
+    #: prerequisites (real): every external prerequisite confirmed. approval (mock): yes.
+    acknowledged: bool = False
+    #: approval and run: the hash of the plan shown by the plan step.
+    plan_hash: str | None = None
+    #: approval and run, real mode only: the plan hash typed by the operator.
+    confirm_hash: str | None = None
+
+
+class PostRunRequest(_In):
+    experiment_id: str
+    runtime: Literal["mock", "real"]
+
+
+class LaunchStep(_Out):
+    step: int
+    name: str
+    #: passed, failed or skipped (same values as the guided CLI).
+    outcome: str
+    #: Same meaning as the CLI exit code of the failing step; 0 when not failed.
+    exit_code: int
+    message: str
+    #: True when the operator declined (CLI: exit 0, "cancelled by the operator").
+    cancelled: bool = False
+    spends_budget: bool = False
+    fictitious: bool = False
+    note: str | None = None
+    data: dict[str, Any] = Field(default_factory=dict)
+    job: JobStarted | None = None
+
+
+class LaunchStepList(_Out):
+    steps: list[str]
+    spends_budget: list[str]
+
+
+class LaunchCheckResponse(_Out):
+    """Steps prerequisites to plan, stopped after the first failed step."""
+
+    ok: bool
+    exit_code: int
+    stopped_at: str | None
+    steps: list[LaunchStep]

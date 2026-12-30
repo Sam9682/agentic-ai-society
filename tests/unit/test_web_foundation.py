@@ -106,7 +106,8 @@ def test_static_fallback_and_not_built(tmp_path: Path) -> None:
 
 
 def test_packaged_placeholder_is_served(tmp_path: Path) -> None:
-    assert "CAS" in _client(tmp_path).get("/").text
+    r = _client(tmp_path).get("/")
+    assert r.status_code == 200 and 'id="root"' in r.text
 
 
 def test_confine_path(tmp_path: Path) -> None:

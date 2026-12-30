@@ -13,13 +13,14 @@ Nothing here starts a real run on import or install. The runtime mode is read fr
 prerequisites, config, environment, preflight, plan, run and post-run steps, reusing the
 ``doctor``, ``experiment plan`` and ``experiment run`` logic. A real run still requires the
 operator to type the plan hash, and it never falls back to the mock runtime.
+``web`` starts the local web UI (``cli_agentic_society.web``): loopback by default, a per-start
+token, an Origin check on state-changing requests and the same plan-hash gate for real runs.
 """
 from __future__ import annotations
 
 import json
 import os
 import shlex
-import shutil
 import sqlite3
 import sys
 from collections.abc import Callable
@@ -30,7 +31,7 @@ from typing import Annotated, Any, NoReturn
 import typer
 
 from cli_agentic_society import guide, ui
-from cli_agentic_society.bench import FAMILIES, generate_dataset, write_manifest
+from cli_agentic_society.bench import FAMILIES
 from cli_agentic_society.config import Config, ConfigError, load_config
 from cli_agentic_society.data import AUDIT_PATH, data_path
 from cli_agentic_society.domain.architecture import Architecture, Limits
@@ -41,16 +42,11 @@ from cli_agentic_society.engine.experiment import (
     ExperimentResult,
 )
 from cli_agentic_society.engine.planner import (
-    PlanBudgetError,
     PlanError,
-    build_plan,
     load_manifest,
-    write_plan,
 )
 from cli_agentic_society.engine.recovery import (
     RecoveryReport,
-    apply_retention,
-    retention_candidates,
 )
 from cli_agentic_society.enums import ExitCode, RuntimeMode
 from cli_agentic_society.inspection import (
@@ -72,6 +68,13 @@ from cli_agentic_society.inspection import (
     validate_files,
 )
 from cli_agentic_society.inspection import resolve_config_path as _resolve_config_path
+from cli_agentic_society.operations import (
+    build_and_write_plan,
+    build_benchmark,
+    cleanup_candidates,
+    delete_artifacts,
+    init_workspace,
+)
 from cli_agentic_society.registry.compile import CompileCollisionError, compile_skills
 from cli_agentic_society.registry.loader import ArchitectureLoadError, load
 from cli_agentic_society.registry.skills import SkillRegistry
@@ -190,23 +193,6 @@ def _require_experiment(store: Store, experiment_id: str) -> sqlite3.Row:
 
 
 # ---- init --------------------------------------------------------------------------------
-_DIRS_BLOCK = (
-    "  # architectures_dir, skills_dir and schemas_dir default to the packaged data.\n"
-    "  # Uncomment to use your own copies (relative paths are relative to the cwd):\n"
-    "  # architectures_dir: architectures\n"
-    "  # skills_dir: skills\n"
-    "  # schemas_dir: schemas\n"
-)
-_DIRS_ACTIVE = (
-    "  # Workspace copies created by `cas init`. Relative paths are relative to the cwd,\n"
-    "  # so run cas from this directory. Remove a line to use the packaged data instead.\n"
-    "  architectures_dir: architectures\n"
-    "  skills_dir: skills\n"
-    "  schemas_dir: schemas\n"
-)
-_COPY_IGNORE = shutil.ignore_patterns(".gitkeep", "__pycache__", "*.pyc")
-
-
 @app.command("init")
 def init(
     directory: Annotated[Path, typer.Argument(help="Workspace directory to create.")],
@@ -215,34 +201,10 @@ def init(
 
     Refuses an existing non-empty directory.
     """
-    if directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
-        _fail(f"{directory} exists and is not an empty directory", ExitCode.INVALID_CONFIG)
-    created: list[str] = []
     try:
-        directory.mkdir(parents=True, exist_ok=True)
-        for name in ("experiments", "architectures", "skills", "schemas"):
-            shutil.copytree(data_path(name), directory / name, ignore=_COPY_IGNORE)
-            created.append(f"{name}/")
-        shutil.copytree(
-            data_path("benchmarks") / "manifests",
-            directory / "benchmarks" / "manifests",
-            ignore=_COPY_IGNORE,
-        )
-        created.append("benchmarks/manifests/")
-        config_src = data_path("config")
-        shutil.copytree(
-            config_src / "policies", directory / "config" / "policies", ignore=_COPY_IGNORE
-        )
-        created.append("config/policies/")
-        example = (config_src / "local.example.yaml").read_text(encoding="utf-8")
-        if _DIRS_BLOCK not in example:
-            raise OSError("packaged example config lacks the architectures/skills/schemas lines")
-        (directory / "config" / "local.example.yaml").write_text(
-            example.replace(_DIRS_BLOCK, _DIRS_ACTIVE, 1), encoding="utf-8"
-        )
-        created.append("config/local.example.yaml")
-    except OSError as exc:
-        _fail(f"cannot initialise {directory}: {exc}", ExitCode.RUNTIME_ERROR)
+        created = init_workspace(directory)
+    except QueryError as exc:
+        _fail_query(exc)
     typer.echo(f"initialised {directory}")
     for item in created:
         typer.echo(f"  created {item}")
@@ -542,10 +504,9 @@ def benchmark_build(
 ) -> None:
     """Generate the public task manifest (no hidden answers). Offline and deterministic."""
     try:
-        tasks = generate_dataset(seed, per_cell)
-        manifest = write_manifest(tasks, seed, per_cell, out)
-    except (ValueError, OSError) as exc:
-        _fail(str(exc), ExitCode.RUNTIME_ERROR)
+        manifest = build_benchmark(seed, per_cell, out)
+    except QueryError as exc:
+        _fail_query(exc)
     typer.echo(f"wrote {out}: {len(manifest['tasks'])} tasks, families={','.join(FAMILIES)}")
 
 
@@ -569,14 +530,9 @@ def experiment_plan(
 def _build_and_write_plan(manifest: Path, cfg: Config) -> tuple[RunPlan, Path]:
     """Build and persist the plan, mapping errors to exit codes. Returns (plan, plan file)."""
     try:
-        plan = build_plan(manifest, cfg)
-        path = write_plan(plan)
-    except PlanBudgetError as exc:
-        _fail(str(exc), ExitCode.BUDGET_OR_SECURITY_BLOCK)
-    except PlanError as exc:
-        _fail(str(exc), ExitCode.INVALID_CONFIG)
-    except OSError as exc:
-        _fail(f"cannot write plan: {exc}", ExitCode.RUNTIME_ERROR)
+        plan, path = build_and_write_plan(manifest, cfg)
+    except QueryError as exc:
+        _fail_query(exc)
     return plan, path
 
 
@@ -1397,19 +1353,20 @@ def experiment_cleanup(
 ) -> None:
     """Apply store.retention_days to artifacts of finished experiments."""
     cfg = _config(config)
-    days = cfg.store.retention_days
+    try:
+        days, paths = cleanup_candidates(cfg)
+    except QueryError as exc:
+        _fail_query(exc)
     if days is None:
         typer.echo("retention: not configured (store.retention_days); nothing to do")
         return
-    with _open_store(cfg) as store:
-        paths = retention_candidates(store, days)
     for p in paths:
         typer.echo(f"{'delete' if apply else 'would delete'}\t{p}")
     if apply:
         try:
-            typer.echo(f"deleted {apply_retention(paths)} directories")
-        except OSError as exc:
-            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+            typer.echo(f"deleted {delete_artifacts(paths)} directories")
+        except QueryError as exc:
+            _fail_query(exc)
     else:
         typer.echo(f"{len(paths)} directories older than {days} days (use --apply)")
 
