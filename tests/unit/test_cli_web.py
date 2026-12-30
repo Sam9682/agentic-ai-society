@@ -86,7 +86,9 @@ def test_browser_opens_only_with_open_flag(
     calls: list[Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     opened: list[str] = []
-    monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
+    monkeypatch.setattr(
+        "cli_agentic_society.cli._open_browser_quietly", lambda url: opened.append(url) or True
+    )
     runner.invoke(app, ["web", "--config", _cfg(tmp_path)])  # not a TTY: no open
     assert opened == []
     runner.invoke(app, ["web", "--open", "--config", _cfg(tmp_path)])
