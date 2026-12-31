@@ -1,0 +1,1 @@
+Return how many times the digit {d} appears in the decimal representations of 0, 1, ..., n (inclusive).

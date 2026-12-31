@@ -180,7 +180,10 @@ def benchmark_build(ctx: WebContext, req: m.BenchmarkBuildRequest) -> m.Benchmar
             ExitCode.INVALID_CONFIG,
             "conflict",
         )
-    manifest = build_benchmark(req.seed, req.per_cell, out)
+    tasks_dir = ctx.workspace / "tasks"
+    manifest = build_benchmark(
+        req.seed, req.per_cell, out, tasks_dir if tasks_dir.is_dir() else None
+    )
     return m.BenchmarkBuildResponse(
         path=str(out),
         tasks_path=str(tasks_path_for(out)),

@@ -31,9 +31,9 @@ cas doctor --runtime mock
 
 Run every `cas` command from the workspace directory. `experiments/`, `runs/` and
 `config/local.yaml` are yours: edit or delete them freely. `cas init` copies `experiments/`,
-`architectures/`, `skills/`, `schemas/`, `benchmarks/manifests/`, `config/policies/` and
-`config/local.example.yaml`, whose `architectures_dir`, `skills_dir` and `schemas_dir` point at
-the workspace copies. `cas init .` works in an empty current directory. The integration audit
+`architectures/`, `skills/`, `schemas/`, `tasks/`, `benchmarks/manifests/`, `config/policies/` and
+`config/local.example.yaml`, whose `architectures_dir`, `skills_dir`, `schemas_dir` and
+`tasks_dir` point at the workspace copies. See [Task texts](#task-texts-tasks) for `tasks/`. `cas init .` works in an empty current directory. The integration audit
 stays inside the package (`src/cli_agentic_society/data/`).
 
 For development, clone the repository and use the locked versions:
@@ -376,6 +376,7 @@ All paths are relative to the working directory unless absolute.
 | `architectures_dir` | packaged `data/architectures` | A0 to A8 manifests. `cas init` also copies them to `architectures/`, and its example config points there. |
 | `skills_dir` | packaged `data/skills` | `SKILL.md` folders. `cas init` also copies them to `skills/`, and its example config points there. |
 | `schemas_dir` | packaged `data/schemas` | JSON schemas used for validation. `cas init` also copies them to `schemas/`, and its example config points there. |
+| `tasks_dir` | packaged `data/tasks` | Task wording templates (`.txt`). `cas init` also copies them to `tasks/`, and its example config points there. See [Task texts](#task-texts-tasks). |
 | `hidden_tests_dir` | `~/.cas/hidden_tests` | Hidden tests. Keep it outside `runs_dir`, outside Git and never mounted in agent volumes. |
 | `retention_days` | `null` | Age in days after which `cas experiment cleanup --apply` deletes artifacts of finished experiments. Must be > 0. `null` keeps everything. |
 
@@ -392,6 +393,43 @@ The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) an
 | `poll_interval_s` | no | `1.0` | Seconds between polls of CAO for session output. Must be > 0. |
 | `request_timeout_s` | no | `30.0` | Timeout in seconds for each HTTP request to CAO. Must be > 0. |
 
+## Task texts (`tasks/`)
+
+The wording of benchmark tasks lives in plain UTF-8 `.txt` files, not in Python. The packaged
+defaults are in `src/cli_agentic_society/data/tasks/`; `cas init` copies them to `<workspace>/tasks/`.
+Edit the workspace copy to change what agents are asked. Each file holds one paragraph; one
+trailing newline is removed. Use `{name}` for a placeholder, and `{{` and `}}` for literal braces.
+Every placeholder listed for a file is required, and no other name is allowed. Attribute access,
+indexing, format specs and unbalanced braces are rejected.
+
+| File | Placeholders | Used for |
+|---|---|---|
+| `logic.txt` | `expression` | logic, all difficulties |
+| `logic_modulo_note.txt` | none | logic difficulty 3, appended after one space |
+| `python_multiples.txt` | `k` | python `multiples` |
+| `python_digit.txt` | `d` | python `digit` |
+| `python_clamp.txt` | `lo`, `hi` | python `clamp` |
+| `python_affine.txt` | `s`, `m`, `c`, `mod` | python `affine` |
+| `python_bugfix_prefix.txt` | none | python `bugfix`, prepended followed by one space |
+| `planning.txt` | `workers` | planning |
+| `cloud.txt` | `fault_types`, `remediations` | cloud |
+
+Placeholders carry public values only. Hidden answers, tests and reference code are never
+available, and task ids, structure keys and hidden parts do not depend on the wording. With the
+packaged files unchanged, generated tasks and their `public_hash` are identical to earlier versions.
+The `Solve the following task. TASK: ...` wrapper of the CAO runtime is not editable.
+
+`cas benchmark build` reads the directory from `--tasks-dir`, else from the `store.tasks_dir` of
+`--config`, else `./tasks` if it exists, else the packaged files. It records `task_templates_hash`
+in the manifest. A missing file, empty file or bad placeholder stops the build with exit code 2 and
+names the file.
+
+**Drift check.** Before a run, `cas experiment` rebuilds each task from `store.tasks_dir` and
+compares its `public_hash` with the manifest, also for older manifests without
+`task_templates_hash`. If you edit the texts after building the manifest, the run stops before
+starting, with exit code 2 and the first differing task id. Rebuild the manifest with
+`cas benchmark build` to use the new wording, or restore the old text.
+
 ## Commands
 
 | Command | Purpose |
@@ -402,7 +440,7 @@ The CAO base URL and token are not config keys. Set `CAO_BASE_URL` (required) an
 | `cas skills show <name>` | Show one skill |
 | `cas architectures validate \| show` | Validate or show manifests |
 | `cas architectures list` | List the packaged architectures |
-| `cas benchmark build` | Generate the public task manifest |
+| `cas benchmark build [--tasks-dir <dir>] [--config <file>]` | Generate the public task manifest from the task texts; prints the directory used |
 | `cas experiment plan <manifest>` | Build the immutable plan and hash; executes nothing |
 | `cas experiment launch <manifest> [--config <file>] [--runtime mock\|real]` | Guided interactive run: checks, plan review, approval by plan hash, post-run actions |
 | `cas experiment run <manifest>` | Run the plan (`--runtime real --confirm --plan-hash ...` for real) |

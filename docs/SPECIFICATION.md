@@ -465,6 +465,26 @@ Calcul : taux de succès = tâches réussies / tâches lancées attendues, avec 
 3. Planification sous contraintes : graphe de dépendances, capacités, contraintes ; vérifier faisabilité puis objectif par solveur ou solution de référence. Seuil de succès figé avant test.
 4. Extension : diagnostic de pannes cloud sur traces synthétiques, cause et remédiation simulée.
 
+#### Textes des tâches (`tasks/`)
+
+Le libellé des tâches est stocké dans des fichiers `.txt` UTF-8 (un paragraphe par fichier, un seul saut de ligne final retiré), dans `src/cli_agentic_society/data/tasks/`. `cas init` les copie dans `<workspace>/tasks/` ; `store.tasks_dir` (défaut : données packagées) désigne le dossier lu par les générateurs et par le moteur d'expérience. Les paramètres, réponses cachées, clés de structure, identifiants de tâche et l'enveloppe `TASK:` du runtime CAO restent dans le code.
+
+Syntaxe : `{nom}` pour un paramètre, `{{` et `}}` pour des accolades littérales. Tous les paramètres d'un fichier sont obligatoires et aucun autre nom n'est admis ; accès d'attribut, indexation, spécificateur de format et accolades déséquilibrées sont rejetés. Seules des valeurs publiques sont exposées.
+
+| Fichier | Paramètres | Usage |
+|---|---|---|
+| `logic.txt` | `expression` | logique, toutes difficultés |
+| `logic_modulo_note.txt` | aucun | logique, difficulté 3, ajouté après une espace |
+| `python_multiples.txt` | `k` | python `multiples` |
+| `python_digit.txt` | `d` | python `digit` |
+| `python_clamp.txt` | `lo`, `hi` | python `clamp` |
+| `python_affine.txt` | `s`, `m`, `c`, `mod` | python `affine` |
+| `python_bugfix_prefix.txt` | aucun | python `bugfix`, préfixé suivi d'une espace |
+| `planning.txt` | `workers` | planification |
+| `cloud.txt` | `fault_types`, `remediations` | diagnostic cloud |
+
+Avec les fichiers packagés inchangés, tâches, `task_id` et `public_hash` sont identiques à ceux d'avant. `cas benchmark build` enregistre `task_templates_hash` dans le manifeste ; le dossier est choisi par `--tasks-dir`, sinon `--config`, sinon `./tasks`, sinon les données packagées. **Contrôle de dérive** : avant un run, le moteur reconstruit chaque tâche et compare son `public_hash` à celui du manifeste (aussi sans `task_templates_hash`). En cas d'écart, il s'arrête avant tout run avec le code `INVALID_CONFIG` et l'identifiant de la tâche : les textes ont changé depuis la construction du manifeste.
+
 Versionner générateurs et seeds. Dédupliquer par structure, pas seulement texte. Split par famille et difficulté ; pas de recouvrement recherche/validation/test. Le score caché de recherche peut alimenter le SearchEngine **entre les runs**, mais ne doit jamais être renvoyé aux workers d'une tâche. Les résultats de validation servent à sélectionner ; le test final ne sert jamais à optimiser.
 
 ### 8.2 Manifeste pilote interne

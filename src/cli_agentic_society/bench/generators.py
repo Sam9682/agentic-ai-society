@@ -23,6 +23,8 @@ from typing import Any
 
 import yaml
 
+from cli_agentic_society.bench.templates import TemplateSet, load_templates
+
 FAMILIES: tuple[str, ...] = ("logic", "python", "planning", "cloud")
 DIFFICULTIES: tuple[int, ...] = (1, 2, 3)
 GENERATOR_VERSIONS: dict[str, str] = {
@@ -128,15 +130,17 @@ def _render_expr(e: Expr) -> str:
     return f"({_render_expr(a)} {op} {_render_expr(b)})"
 
 
-def _gen_logic(rng: random.Random, difficulty: int) -> tuple[str, dict[str, Any], dict[str, Any]]:
+def _gen_logic(
+    rng: random.Random, difficulty: int, templates: TemplateSet
+) -> tuple[str, dict[str, Any], dict[str, Any]]:
     n_ops = {1: 2, 2: 4, 3: 6}[difficulty]
     expr: Expr = _build_expr(rng, n_ops, {1: 9, 2: 20, 3: 40}[difficulty])
     if difficulty == 3:
         expr = ("%", expr, rng.randint(7, 97))
     key = _canon_expr(expr)
-    prompt = f"Compute the exact integer value of {_render_expr(expr)}."
+    prompt = templates.render("logic", expression=_render_expr(expr))
     if difficulty == 3:
-        prompt += " The result of '%' is the non-negative remainder."
+        prompt += " " + templates.render("logic_modulo_note")
     return key, {"prompt": prompt, "answer_format": "integer"}, {"answer": _eval_expr(expr)}
 
 
@@ -166,7 +170,7 @@ _PY_TEMPLATES: dict[str, dict[str, Any]] = {
     "multiples": {
         "name": "total_multiples",
         "args": "n",
-        "desc": "Return the sum of all integers i with 0 <= i < n that are multiples of {k}.",
+        "text": "python_multiples",
         "ref": _ref_multiples,
         "good": "sum(i for i in range(n) if i % {k} == 0)",
         "bad": "sum(i for i in range(n + 1) if i % {k} == 0)",
@@ -176,8 +180,7 @@ _PY_TEMPLATES: dict[str, dict[str, Any]] = {
     "digit": {
         "name": "count_digit",
         "args": "n",
-        "desc": "Return how many times the digit {d} appears in the decimal "
-        "representations of 0, 1, ..., n (inclusive).",
+        "text": "python_digit",
         "ref": _ref_digit,
         "good": "sum(str(i).count('{d}') for i in range(n + 1))",
         "bad": "sum(str(i).count('{d}') for i in range(n))",
@@ -187,7 +190,7 @@ _PY_TEMPLATES: dict[str, dict[str, Any]] = {
     "clamp": {
         "name": "clamp_sum",
         "args": "xs",
-        "desc": "Clamp every element of xs into [{lo}, {hi}] and return the sum.",
+        "text": "python_clamp",
         "ref": _ref_clamp,
         "good": "sum(min(max(x, {lo}), {hi}) for x in xs)",
         "bad": "sum(max(min(x, {lo}), {hi}) for x in xs)",
@@ -197,7 +200,7 @@ _PY_TEMPLATES: dict[str, dict[str, Any]] = {
     "affine": {
         "name": "affine_term",
         "args": "n",
-        "desc": "Let a_0 = {s} and a_(i+1) = ({m} * a_i + {c}) mod {mod}. Return a_n.",
+        "text": "python_affine",
         "ref": _ref_affine,
         "good": "_affine(n)",
         "bad": "_affine(n - 1)",
@@ -241,7 +244,9 @@ def _py_inputs(
     return out
 
 
-def _gen_python(rng: random.Random, difficulty: int) -> tuple[str, dict[str, Any], dict[str, Any]]:
+def _gen_python(
+    rng: random.Random, difficulty: int, templates: TemplateSet
+) -> tuple[str, dict[str, Any], dict[str, Any]]:
     tname = rng.choice(sorted(_PY_TEMPLATES))
     tpl = _PY_TEMPLATES[tname]
     scale = {1: 1, 2: 2, 3: 3}[difficulty]
@@ -259,12 +264,14 @@ def _gen_python(rng: random.Random, difficulty: int) -> tuple[str, dict[str, Any
     public: dict[str, Any] = {
         "kind": kind,
         "function_name": tpl["name"],
-        "description": tpl["desc"].format(**p),
+        "description": templates.render(tpl["text"], **p),
         "public_tests": [{"input": v, "expected": ref(p, v)} for v in inputs],
     }
     if kind == "bugfix":
         public["buggy_source"] = _py_source(tpl, p, "bad")
-        public["description"] = "Fix the bug in the given function. " + public["description"]
+        public["description"] = (
+            templates.render("python_bugfix_prefix") + " " + public["description"]
+        )
     else:
         public["signature"] = f"def {tpl['name']}({tpl['args']}):"
     hidden = {
@@ -313,7 +320,7 @@ def _best_schedule(
 
 
 def _gen_planning(
-    rng: random.Random, difficulty: int
+    rng: random.Random, difficulty: int, templates: TemplateSet
 ) -> tuple[str, dict[str, Any], dict[str, Any]]:
     n = {1: 4, 2: 5, 3: 7}[difficulty]
     names = [f"T{i + 1}" for i in range(n)]
@@ -328,11 +335,7 @@ def _gen_planning(
     span, sched = _best_schedule(dur, preds, workers)
     key = _sha(f"{_wl_hash({t: str(d) for t, d in dur.items()}, edges)}|{workers}")
     public = {
-        "prompt": (
-            f"Schedule all tasks on {workers} identical workers. A task runs without "
-            "interruption on one worker, and starts only after all its prerequisites end. "
-            "Minimize the makespan. Answer with a start time and a worker for each task."
-        ),
+        "prompt": templates.render("planning", workers=workers),
         "tasks": [{"id": t, "duration": dur[t]} for t in names],
         "prerequisites": [list(e) for e in edges],
         "workers": workers,
@@ -359,7 +362,9 @@ _FAULTS: dict[str, tuple[str, str]] = {
 }
 
 
-def _gen_cloud(rng: random.Random, difficulty: int) -> tuple[str, dict[str, Any], dict[str, Any]]:
+def _gen_cloud(
+    rng: random.Random, difficulty: int, templates: TemplateSet
+) -> tuple[str, dict[str, Any], dict[str, Any]]:
     n = {1: 4, 2: 6, 3: 9}[difficulty]
     svc = rng.sample(_SERVICE_POOL, n)
     edges = [(svc[rng.randrange(0, i)], svc[i]) for i in range(1, n)]  # caller -> callee
@@ -403,11 +408,10 @@ def _gen_cloud(rng: random.Random, difficulty: int) -> tuple[str, dict[str, Any]
     labels = {s: ("root" if s == root else "svc") for s in svc}
     key = _sha(f"{_wl_hash(labels, edges)}|{fault}")
     public = {
-        "prompt": (
-            "Synthetic incident. Services call each other along the listed edges "
-            "(caller, callee). Using the metrics, name the root-cause service, the fault "
-            f"type (one of {sorted(_FAULTS)}) and the remediation action "
-            f"(one of {sorted(r for _, r in _FAULTS.values())})."
+        "prompt": templates.render(
+            "cloud",
+            fault_types=str(sorted(_FAULTS)),
+            remediations=str(sorted(r for _, r in _FAULTS.values())),
         ),
         "call_edges": [list(e) for e in edges],
         "metrics": metrics,
@@ -417,7 +421,8 @@ def _gen_cloud(rng: random.Random, difficulty: int) -> tuple[str, dict[str, Any]
 
 
 _GENERATORS: dict[
-    str, Callable[[random.Random, int], tuple[str, dict[str, Any], dict[str, Any]]]
+    str,
+    Callable[[random.Random, int, TemplateSet], tuple[str, dict[str, Any], dict[str, Any]]],
 ] = {
     "logic": _gen_logic,
     "python": _gen_python,
@@ -437,12 +442,17 @@ def generate_tasks(
     *,
     exclude_keys: frozenset[str] = frozenset(),
     max_attempts: int | None = None,
+    templates: TemplateSet | None = None,
 ) -> list[GeneratedTask]:
-    """Generate ``count`` structurally unique tasks; raise if the space is too small."""
+    """Generate ``count`` structurally unique tasks; raise if the space is too small.
+
+    ``templates`` supplies the task wording; ``None`` means the packaged defaults.
+    """
     if family not in _GENERATORS:
         raise ValueError(f"unknown family: {family!r}")
     if difficulty not in DIFFICULTIES:
         raise ValueError(f"unknown difficulty: {difficulty!r}")
+    tset = templates if templates is not None else load_templates()
     rng = _rng(family, difficulty, seed)
     gen = _GENERATORS[family]
     version = GENERATOR_VERSIONS[family]
@@ -451,7 +461,7 @@ def generate_tasks(
     for _ in range(max_attempts if max_attempts is not None else count * 200 + 200):
         if len(tasks) == count:
             return tasks
-        key, public, hidden = gen(rng, difficulty)
+        key, public, hidden = gen(rng, difficulty, tset)
         full_key = _sha(f"{family}|{difficulty}|{key}")
         if full_key in seen:
             continue
@@ -475,12 +485,15 @@ def generate_tasks(
     )
 
 
-def generate_dataset(seed: int, per_cell: int) -> list[GeneratedTask]:
+def generate_dataset(
+    seed: int, per_cell: int, templates: TemplateSet | None = None
+) -> list[GeneratedTask]:
     """``per_cell`` unique tasks for every (family, difficulty), unique across the dataset."""
+    tset = templates if templates is not None else load_templates()
     out: list[GeneratedTask] = []
     for family in FAMILIES:
         for difficulty in DIFFICULTIES:
-            out.extend(generate_tasks(family, difficulty, seed, per_cell))
+            out.extend(generate_tasks(family, difficulty, seed, per_cell, templates=tset))
     return out
 
 
@@ -495,8 +508,14 @@ def dedupe_by_structure(tasks: list[GeneratedTask]) -> list[GeneratedTask]:
     return kept
 
 
-def build_manifest(tasks: list[GeneratedTask], seed: int, per_cell: int) -> dict[str, Any]:
+def build_manifest(
+    tasks: list[GeneratedTask],
+    seed: int,
+    per_cell: int,
+    templates: TemplateSet | None = None,
+) -> dict[str, Any]:
     """Manifest with public metadata only (no hidden answers, no hidden tests)."""
+    tset = templates if templates is not None else load_templates()
     body: dict[str, Any] = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "dataset_ref": DATASET_REF,
@@ -504,6 +523,7 @@ def build_manifest(tasks: list[GeneratedTask], seed: int, per_cell: int) -> dict
         "tasks_per_family_difficulty": per_cell,
         "generator_versions": dict(GENERATOR_VERSIONS),
         "planning_success_threshold_ratio": PLANNING_SUCCESS_THRESHOLD_RATIO,
+        "task_templates_hash": tset.content_hash(),
         "tasks": [
             {
                 "task_id": t.task_id,
@@ -550,10 +570,14 @@ def write_tasks(tasks: list[GeneratedTask], path: Path) -> Path:
 
 
 def write_manifest(
-    tasks: list[GeneratedTask], seed: int, per_cell: int, path: Path
+    tasks: list[GeneratedTask],
+    seed: int,
+    per_cell: int,
+    path: Path,
+    templates: TemplateSet | None = None,
 ) -> dict[str, Any]:
     """Write the manifest YAML and, next to it, the public task text (``tasks_path_for``)."""
-    manifest = build_manifest(tasks, seed, per_cell)
+    manifest = build_manifest(tasks, seed, per_cell, templates)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(manifest, sort_keys=True), encoding="utf-8")
     write_tasks(tasks, tasks_path_for(path))

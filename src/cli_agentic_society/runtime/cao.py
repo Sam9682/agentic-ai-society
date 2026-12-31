@@ -167,7 +167,9 @@ class UrllibCaoTransport:
 def _is_no_response_yet(body: Any) -> bool:
     """True for CAO's 500 body meaning the terminal has no agent response to extract yet."""
     detail = body.get("detail") if isinstance(body, dict) else body
-    return isinstance(detail, str) and re.search(r"\bno\b.*\bresponse found\b", detail, re.I) is not None
+    if not isinstance(detail, str):
+        return False
+    return re.search(r"\bno\b.*\bresponse found\b", detail, re.I) is not None
 
 
 def _unavailable_usage() -> Usage:
@@ -479,7 +481,8 @@ class CaoRuntime:
             raise CaoError(f"POST /sessions returned {resp.status}")
         # CAO may rename the session (e.g. prefix "cao-"); address it by the name it reports.
         body = resp.body
-        if isinstance(body, dict) and isinstance(body.get("session_name"), str) and body["session_name"]:
+        reported = body.get("session_name") if isinstance(body, dict) else None
+        if isinstance(body, dict) and isinstance(reported, str) and reported:
             name = body["session_name"]
         s = _Session(request=request, name=name, terminal_ids=[], events=[])
         self._sessions[name] = s

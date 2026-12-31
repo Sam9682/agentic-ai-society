@@ -32,6 +32,7 @@ import typer
 
 from cli_agentic_society import guide, ui
 from cli_agentic_society.bench import FAMILIES, tasks_path_for
+from cli_agentic_society.bench.templates import packaged_templates_dir
 from cli_agentic_society.config import Config, ConfigError, load_config
 from cli_agentic_society.data import AUDIT_PATH, data_path
 from cli_agentic_society.domain.architecture import Architecture, Limits
@@ -525,12 +526,27 @@ def benchmark_build(
     seed: Annotated[int, typer.Option("--seed")] = 0,
     per_cell: Annotated[int, typer.Option("--per-cell", min=1)] = 5,
     out: Annotated[Path, typer.Option("--out")] = Path("benchmarks/manifests/dataset.yaml"),
+    tasks_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--tasks-dir", help="Task text templates (default: config, ./tasks, packaged)."
+        ),
+    ] = None,
+    config: Annotated[
+        Path | None, typer.Option("--config", help="Config file whose store.tasks_dir is used.")
+    ] = None,
 ) -> None:
     """Generate the public task manifest (no hidden answers). Offline and deterministic."""
+    if tasks_dir is None and config is not None:
+        tasks_dir = _config(config).store.tasks_dir
+    if tasks_dir is None and Path("tasks").is_dir():
+        tasks_dir = Path("tasks")
+    used = tasks_dir if tasks_dir is not None else packaged_templates_dir()
     try:
-        manifest = build_benchmark(seed, per_cell, out)
+        manifest = build_benchmark(seed, per_cell, out, tasks_dir)
     except QueryError as exc:
         _fail_query(exc)
+    typer.echo(f"task texts: {used}")
     typer.echo(f"wrote {out}: {len(manifest['tasks'])} tasks, families={','.join(FAMILIES)}")
     typer.echo(f"wrote {tasks_path_for(out)}: task text (public data only)")
 

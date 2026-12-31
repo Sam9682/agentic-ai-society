@@ -32,6 +32,7 @@ from typing import Any
 
 from cli_agentic_society.bench.generators import GeneratedTask, canonical_json, generate_dataset
 from cli_agentic_society.bench.splits import FreezeError, FreezeGate
+from cli_agentic_society.bench.templates import TemplateError, load_templates
 from cli_agentic_society.config import Config
 from cli_agentic_society.data import AUDIT_PATH
 from cli_agentic_society.domain.architecture import Architecture
@@ -349,11 +350,36 @@ class ExperimentManager:
             path = manifest_path.parent / dataset
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
-            tasks = generate_dataset(int(data["seed"]), int(data["tasks_per_family_difficulty"]))
+            templates = load_templates(self.config.store.tasks_dir)
+            tasks = generate_dataset(
+                int(data["seed"]), int(data["tasks_per_family_difficulty"]), templates
+            )
+        except TemplateError as exc:
+            raise ExperimentError(
+                f"invalid task templates: {exc}", ExitCode.INVALID_CONFIG
+            ) from exc
         except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
             raise ExperimentError(
                 f"cannot rebuild dataset {path}: {exc}", ExitCode.INVALID_CONFIG
             ) from exc
+        # Drift check: runs with or without ``task_templates_hash`` in the manifest.
+        expected: dict[str, Any] = {}
+        entries = data.get("tasks") if isinstance(data, dict) else None
+        if isinstance(entries, list):
+            expected = {
+                e["task_id"]: e.get("public_hash")
+                for e in entries
+                if isinstance(e, dict) and "task_id" in e
+            }
+        for t in tasks:
+            want = expected.get(t.task_id)
+            if want is not None and want != t.public_hash():
+                raise ExperimentError(
+                    f"task {t.task_id}: task texts changed since the manifest was built "
+                    f"(public_hash differs; templates in {self.config.store.tasks_dir}). "
+                    "Rebuild the manifest or restore the task templates.",
+                    ExitCode.INVALID_CONFIG,
+                )
         return {t.task_id: t for t in tasks}
 
     def _prepare_jobs(

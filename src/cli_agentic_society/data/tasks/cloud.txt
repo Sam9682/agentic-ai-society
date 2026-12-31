@@ -1,0 +1,1 @@
+Synthetic incident. Services call each other along the listed edges (caller, callee). Using the metrics, name the root-cause service, the fault type (one of {fault_types}) and the remediation action (one of {remediations}).

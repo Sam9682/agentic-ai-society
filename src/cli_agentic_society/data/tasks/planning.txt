@@ -1,0 +1,1 @@
+Schedule all tasks on {workers} identical workers. A task runs without interruption on one worker, and starts only after all its prerequisites end. Minimize the makespan. Answer with a start time and a worker for each task.

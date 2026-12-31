@@ -1,0 +1,1 @@
+Return the sum of all integers i with 0 <= i < n that are multiples of {k}.

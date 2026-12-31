@@ -52,6 +52,8 @@ class StorePaths(_Strict):
     db_path: Path = Path("runs/cas.sqlite")
     # Default to the packaged data; a value from the config file overrides (relative to the cwd).
     architectures_dir: Path = Field(default_factory=lambda: data_path("architectures"))
+    # Editable task text templates; relative values resolve against the cwd.
+    tasks_dir: Path = Field(default_factory=lambda: data_path("tasks"))
     skills_dir: Path = Field(default_factory=lambda: data_path("skills"))
     schemas_dir: Path = Field(default_factory=lambda: data_path("schemas"))
     # Outside runs_dir and never mounted in agent volumes (Req 11.10).

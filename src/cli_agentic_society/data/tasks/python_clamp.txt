@@ -1,0 +1,1 @@
+Clamp every element of xs into [{lo}, {hi}] and return the sum.
