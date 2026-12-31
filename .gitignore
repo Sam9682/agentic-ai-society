@@ -39,3 +39,4 @@ htmlcov/
 
 # Web UI frontend dependencies (the built web/static/ assets stay tracked)
 src/cli_agentic_society/web/frontend/node_modules/
+.cas/

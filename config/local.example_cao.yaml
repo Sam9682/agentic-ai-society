@@ -2,15 +2,14 @@
 # credentials and endpoints come from the environment (see .env.example).
 schema_version: 1
 runtime: real            # explicit: mock | real
-# policy: policies/strict.yaml
 policy: policies/observational.yaml
 default_model: mock-small
 models:
   mock-small:
     backend: cao
-    name: mock-small
+    name: auto
     parameters:
-      temperature: 0.0
+      temperature: 0.8
   baseline-model:
     backend: cao
     name: auto
@@ -20,18 +19,18 @@ models:
 store:
   runs_dir: runs
   db_path: runs/cas.sqlite
-  # architectures_dir, skills_dir and schemas_dir default to the packaged data.
-  # Uncomment to use your own copies (relative paths are relative to the cwd):
-  # architectures_dir: architectures
+  architectures_dir: architectures
+  retention_days: 1
+  # skills_dir and schemas_dir default to the packaged data (no local copy in this workspace).
   # skills_dir: skills
   # schemas_dir: schemas
 # Optional sibling paths to local upstream clones used by the integration audit:
 upstream_paths:
    cao: ../cli-agent-orchestrator
-   aap: ../agentic-ai-plateform
 runtime: real                    # or leave "mock" and pass --runtime real on each command
 cao:
    provider: kiro_cli
+   request_timeout_s: 240   # POST /sessions blocks until the CLI agent reaches idle (server init timeout 180s)
    profiles:
      solver: cas-local-solver-176fc6ff
      planner: cas-local-planner-5a7e1411

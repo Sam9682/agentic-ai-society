@@ -15,7 +15,10 @@ prerequisites, config, environment, preflight, plan, run and post-run steps, reu
 operator to type the plan hash, and it never falls back to the mock runtime.
 ``web`` starts the local web UI (``cli_agentic_society.web``): loopback by default, a per-start
 token, an Origin check on state-changing requests and the same plan-hash gate for real runs.
+``web --background`` (``-d``) runs it detached (state in ``.cas/web.json``, log in
+``.cas/web.log``); ``web --stop`` stops it. POSIX only.
 """
+
 from __future__ import annotations
 
 import json
@@ -256,11 +259,48 @@ def web(
         bool | None,
         typer.Option("--open/--no-open", help="Open the browser (default: only on a TTY)."),
     ] = None,
+    background: Annotated[
+        bool,
+        typer.Option(
+            "--background",
+            "-d",
+            help="Run the web UI as a detached background process (POSIX only).",
+        ),
+    ] = False,
+    stop: Annotated[
+        bool,
+        typer.Option("--stop", help="Stop the background web UI of this workspace (POSIX only)."),
+    ] = False,
 ) -> None:
-    """Start the local web UI. The URL carries a per-start token."""
+    """Start the local web UI. The URL carries a per-start token.
+
+    With --background the server runs detached and logs to .cas/web.log; --stop ends it.
+    """
+    from datetime import UTC, datetime
+
+    from cli_agentic_society.web import background as bg
     from cli_agentic_society.web import server
     from cli_agentic_society.web.app import create_app
     from cli_agentic_society.web.security import generate_token
+
+    if background and stop:
+        _fail("--background and --stop cannot be used together", ExitCode.INVALID_CONFIG)
+    if (background or stop) and os.name != "posix":
+        _fail(
+            "--background and --stop are not supported on this platform (POSIX only)",
+            ExitCode.INVALID_CONFIG,
+        )
+    workspace = Path.cwd()
+    if stop:
+        try:
+            outcome = bg.stop(workspace)
+        except bg.StateError as exc:
+            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+        if outcome is bg.StopOutcome.NOT_RUNNING:
+            typer.echo("no background web UI is running")
+        else:
+            typer.echo("background web UI stopped")
+        return
 
     remote = not server.is_loopback_host(host)
     if remote and not allow_remote:
@@ -269,7 +309,69 @@ def web(
             ExitCode.INVALID_CONFIG,
         )
     cfg = _config(config, runtime)
-    token = generate_token()
+
+    if background:
+        try:
+            existing = bg.read_state(workspace)
+        except bg.StateError as exc:
+            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+        if existing is not None:
+            if bg.is_alive(existing):
+                ui.print_kv(
+                    "cas web",
+                    [
+                        ("status", "already running"),
+                        ("url", existing.url),
+                        ("pid", str(existing.pid)),
+                    ],
+                )
+                return
+            bg.remove_state(workspace)
+        bg_token = generate_token()
+        bg_url = server.build_url(host, port, bg_token)
+        argv = [
+            sys.executable,
+            "-c",
+            "from cli_agentic_society.cli import app; app()",
+            "web",
+            "--host",
+            host,
+            "--port",
+            str(port),
+            "--config",
+            str(config),
+        ]
+        if runtime is not None:
+            argv += ["--runtime", runtime]
+        if allow_remote:
+            argv.append("--allow-remote")
+        argv.append("--no-open")
+        initial = bg.WebState(
+            pid=0,
+            host=host,
+            port=port,
+            url=bg_url,
+            workspace=str(workspace),
+            started_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        )
+        try:
+            started = bg.start(workspace, argv, bg_token, initial)
+        except bg.BackgroundStartError as exc:
+            _fail(str(exc), ExitCode.RUNTIME_ERROR)
+        ui.print_kv(
+            "cas web (background)",
+            [
+                ("url", started.url),
+                ("pid", str(started.pid)),
+                ("log", str(bg.log_path(workspace))),
+                ("runtime", str(cfg.runtime)),
+            ],
+        )
+        if open_browser is True and not _open_browser_quietly(started.url):
+            ui.print_note("could not open a browser here; open the url above manually")
+        return
+
+    token = os.environ.get("CAS_WEB_TOKEN") or generate_token()
     web_app = create_app(
         config_path=config, workspace=Path.cwd(), runtime_override=runtime, token=token
     )
@@ -666,9 +768,7 @@ def experiment_run(
         manager = ExperimentManager(
             cfg,
             store,
-            validator=lambda a: [
-                str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))
-            ],
+            validator=lambda a: [str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))],
             runtime_factory=factory,
         )
         try:
@@ -869,9 +969,7 @@ def _launch_run(cfg: Config, manifest: Path, launched: dict[str, Any]) -> guide.
         manager = ExperimentManager(
             cfg,
             store,
-            validator=lambda a: [
-                str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))
-            ],
+            validator=lambda a: [str(e) for e in validate(a, catalog, _experiment_limits(cfg, a))],
             runtime_factory=factory,
         )
         try:
@@ -1013,8 +1111,13 @@ def experiment_list(config: ConfigOpt = DEFAULT_CONFIG) -> None:
         runs = r["runs"]
         detail = ", ".join(f"{k}={v}" for k, v in sorted(runs.items()))
         table.append(
-            (r["experiment_id"], r["name"], r["state"], r["created_at"],
-             f"{sum(runs.values())} ({detail})" if runs else "0")
+            (
+                r["experiment_id"],
+                r["name"],
+                r["state"],
+                r["created_at"],
+                f"{sum(runs.values())} ({detail})" if runs else "0",
+            )
         )
     ui.print_table(
         "Experiments",
@@ -1141,15 +1244,26 @@ def _show_rich(
     if exp["usage"]:
         ui.print_table(
             "Usage records",
-            ["provenance", "records", "input_tokens", "output_tokens", "cost_real",
-             "cost_estimated"],
             [
-                (r["provenance"], r["records"], sv(r["input_tokens"]), sv(r["output_tokens"]),
-                 sv(r["cost_real"]), sv(r["cost_estimated"]))
+                "provenance",
+                "records",
+                "input_tokens",
+                "output_tokens",
+                "cost_real",
+                "cost_estimated",
+            ],
+            [
+                (
+                    r["provenance"],
+                    r["records"],
+                    sv(r["input_tokens"]),
+                    sv(r["output_tokens"]),
+                    sv(r["cost_real"]),
+                    sv(r["cost_estimated"]),
+                )
                 for r in exp["usage"]
             ],
-            right_align=["records", "input_tokens", "output_tokens", "cost_real",
-                         "cost_estimated"],
+            right_align=["records", "input_tokens", "output_tokens", "cost_real", "cost_estimated"],
         )
     else:
         ui.print_kv(
@@ -1179,8 +1293,10 @@ def experiment_show(
     cfg = _config(config)
     exp = get_experiment_details(cfg.store.db_path, experiment_id)
     if exp is None:
-        _fail(f"unknown experiment: {experiment_id} (store: {cfg.store.db_path})",
-              ExitCode.INVALID_CONFIG)
+        _fail(
+            f"unknown experiment: {experiment_id} (store: {cfg.store.db_path})",
+            ExitCode.INVALID_CONFIG,
+        )
     record = _stored_record(cfg.store.runs_dir, experiment_id, exp["manifest_json"])
     manifest = record.get("manifest") or {}
     plan = record.get("plan") or {}
@@ -1192,13 +1308,17 @@ def experiment_show(
     echo(f"experiment: {exp['experiment_id']}")
     echo(f"state: {exp['state']}")
     echo(f"created: {exp['created_at']}  updated: {exp['updated_at']}")
-    echo(f"manifest: {exp['name']}  kind: {_show_value(manifest.get('kind') or plan.get('kind'))}"
-         f"  seed: {_show_value(manifest.get('seed'))}")
+    echo(
+        f"manifest: {exp['name']}  kind: {_show_value(manifest.get('kind') or plan.get('kind'))}"
+        f"  seed: {_show_value(manifest.get('seed'))}"
+    )
     echo(f"manifest hash: {_show_value(exp['manifest_hash'])}")
     echo(f"plan hash: {_show_value(exp['plan_hash'])}")
     echo(f"dataset: {_show_value(manifest.get('dataset'))}")
-    echo(f"runtime: {runtime}  fictitious: {str(exp['fictitious']).lower()}"
-         + ("  (mock runtime, data are fictitious)" if runtime == "mock" else ""))
+    echo(
+        f"runtime: {runtime}  fictitious: {str(exp['fictitious']).lower()}"
+        + ("  (mock runtime, data are fictitious)" if runtime == "mock" else "")
+    )
     versions = plan.get("versions") or {}
     isolation = plan.get("isolation") or {}
     echo(f"policy: {_show_value(versions.get('policy'))}  comparability: {exp['comparability']}")
@@ -1214,45 +1334,64 @@ def experiment_show(
     for ph in plan.get("phases") or []:
         archs = ", ".join(ph.get("architectures") or []) or f"{ph.get('candidates', 0)} candidates"
         echo(f"  - {ph.get('name')}: architectures: {archs}")
-        echo(f"    tasks: {len(ph.get('task_ids') or [])}  replicates: {ph.get('replicates')}"
-             f"  runs: {ph.get('runs')}  token ceiling: {ph.get('token_ceiling')}")
+        echo(
+            f"    tasks: {len(ph.get('task_ids') or [])}  replicates: {ph.get('replicates')}"
+            f"  runs: {ph.get('runs')}  token ceiling: {ph.get('token_ceiling')}"
+        )
         if ph.get("task_ids"):
             echo("    task ids: " + ", ".join(ph["task_ids"]))
     runs = exp["runs"]
     detail = ", ".join(f"{k}={v}" for k, v in sorted(runs.items()))
-    echo(f"runs planned: {_show_value(plan.get('total_runs'))}  "
-         f"stored: {sum(runs.values())}" + (f" ({detail})" if detail else ""))
+    echo(
+        f"runs planned: {_show_value(plan.get('total_runs'))}  "
+        f"stored: {sum(runs.values())}" + (f" ({detail})" if detail else "")
+    )
     echo("budget (planned limits):")
-    echo(f"  tokens per run: {_show_value(plan.get('tokens_per_run'))}  "
-         f"token ceiling: {_show_value(plan.get('token_ceiling'))}  "
-         f"max sessions: {_show_value(plan.get('max_sessions'))}")
+    echo(
+        f"  tokens per run: {_show_value(plan.get('tokens_per_run'))}  "
+        f"token ceiling: {_show_value(plan.get('token_ceiling'))}  "
+        f"max sessions: {_show_value(plan.get('max_sessions'))}"
+    )
     cost = plan.get("estimated_cost")
     reason = plan.get("cost_reason")
-    echo(f"  estimated cost: {_show_value(cost)}" + (f" (reason: {reason})" if cost is None else
-                                                     " (estimate, not a measurement)"))
-    echo("budget ledger (accounted by the budget controller"
-         + ("; synthetic mock values" if runtime == "mock" else "") + "):")
+    echo(
+        f"  estimated cost: {_show_value(cost)}"
+        + (f" (reason: {reason})" if cost is None else " (estimate, not a measurement)")
+    )
+    echo(
+        "budget ledger (accounted by the budget controller"
+        + ("; synthetic mock values" if runtime == "mock" else "")
+        + "):"
+    )
     if not exp["ledger"]:
         echo("  null (no ledger entries)")
     for row in exp["ledger"]:
-        echo(f"  {row['dimension']}: reserved={row['reserved']} consumed={row['consumed']} "
-             f"released={row['released']}")
+        echo(
+            f"  {row['dimension']}: reserved={row['reserved']} consumed={row['consumed']} "
+            f"released={row['released']}"
+        )
     echo("usage records:")
     if not exp["usage"]:
         echo("  null (reason: no usage records stored for this experiment)")
     for row in exp["usage"]:
-        echo(f"  provenance={row['provenance']} records={row['records']} "
-             f"input_tokens={_show_value(row['input_tokens'])} "
-             f"output_tokens={_show_value(row['output_tokens'])} "
-             f"cost_real={_show_value(row['cost_real'])} "
-             f"cost_estimated={_show_value(row['cost_estimated'])}"
-             + (" (estimated, not measured)" if row["provenance"] == "estimated" else ""))
+        echo(
+            f"  provenance={row['provenance']} records={row['records']} "
+            f"input_tokens={_show_value(row['input_tokens'])} "
+            f"output_tokens={_show_value(row['output_tokens'])} "
+            f"cost_real={_show_value(row['cost_real'])} "
+            f"cost_estimated={_show_value(row['cost_estimated'])}"
+            + (" (estimated, not measured)" if row["provenance"] == "estimated" else "")
+        )
     for name, why in sorted(exp["usage_missing_reasons"].items()):
         echo(f"  not measured: {name} (reason: {why})")
     artifact = plan.get("artifact_dir")
-    echo(f"artifact dir: {_show_value(artifact)}"
-         + ("" if artifact is None else "" if Path(str(artifact)).is_dir() else " (not found)"))
+    echo(
+        f"artifact dir: {_show_value(artifact)}"
+        + ("" if artifact is None else "" if Path(str(artifact)).is_dir() else " (not found)")
+    )
     echo(f"events dir: {cfg.store.runs_dir / experiment_id}")
+
+
 @exp_app.command("status")
 def experiment_status(
     experiment_id: Annotated[str, typer.Argument()],

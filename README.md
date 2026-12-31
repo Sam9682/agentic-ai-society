@@ -221,6 +221,8 @@ library code as the CLI; it never shells out to `cas`.
 ```bash
 cas web --no-open                 # prints http://127.0.0.1:8765/#token=...
 cas web --runtime mock            # explicit mock runtime, results labelled fictitious
+cas web --background               # detached server; state in .cas/web.json, log in .cas/web.log (POSIX)
+cas web --stop                     # stop the background server
 ```
 Security model:
 - Binds to `127.0.0.1` by default. A non-loopback `--host` prints a warning and needs `--allow-remote`.
@@ -434,7 +436,7 @@ starting, with exit code 2 and the first differing task id. Rebuild the manifest
 
 | Command | Purpose |
 |---|---|
-| `cas web [--host 127.0.0.1] [--port 8765] [--runtime mock\|real] [--allow-remote] [--open\|--no-open]` | Start the local web UI; prints a URL with a per-start token (`#token=...`); non-loopback host needs `--allow-remote` |
+| `cas web [--host 127.0.0.1] [--port 8765] [--runtime mock\|real] [--allow-remote] [--open\|--no-open] [--background\|-d] [--stop]` | Start the local web UI; prints a URL with a per-start token (`#token=...`); non-loopback host needs `--allow-remote` |
 | `cas doctor [--runtime mock\|real]` | Config, audit gate, backend selection, skills, architectures |
 | `cas skills list \| sync` | List or sync skills |
 | `cas skills show <name>` | Show one skill |
