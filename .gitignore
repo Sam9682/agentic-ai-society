@@ -34,6 +34,7 @@ htmlcov/
 .idea/
 .vscode/
 .kiro/
+.claude/
 .DS_Store
 .github/
 
